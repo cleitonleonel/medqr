@@ -1,0 +1,57 @@
+[tool.poetry]
+package-mode = false
+
+[project]
+name = "medqr"
+version = "1.0.0"
+description = "Cadastro e identificação médica com QR Code autossuficiente (offline), carteira PDF/PNG e leitor PWA."
+authors = [
+    { name = "cleiton", email = "cleiton.leonel@gmail.com" },
+]
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12,<4.0"
+dependencies = [
+    "fastapi (>=0.115,<1.0)",
+    "uvicorn[standard] (>=0.30,<1.0)",
+    "sqlalchemy (>=2.0,<3.0)",
+    "pydantic (>=2.7,<3.0)",
+    "pydantic-settings (>=2.3,<3.0)",
+    "alembic (>=1.13,<2.0)",
+    "psycopg[binary] (>=3.2,<4.0)",
+    "python-multipart (>=0.0.9,<1.0)",
+    "PyJWT (>=2.8,<3.0)",
+    "bcrypt (>=4.1,<6.0)",
+    "cryptography (>=42,<55)",
+    "qrcode[pil] (>=7.4,<9.0)",
+    "pillow (>=10.3,<14.0)",
+    "reportlab (>=4.2,<6.0)",
+    "zxing-cpp (>=2.2,<4.0)",
+]
+
+[tool.poetry.group.dev.dependencies]
+pytest = ">=8.0,<10.0"
+httpx = ">=0.27,<1.0"
+pypdf = ">=4.0,<8.0"
+ruff = ">=0.6.0,<1.0.0"
+
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["backend/tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+exclude = ["backend/.venv", "backend/alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "E702", "B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "tests"]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

@@ -1,0 +1,189 @@
+import time
+from collections import defaultdict
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.security import create_access_token, hash_password, verify_password
+from app.database import get_db
+from app.models import AuditLog, User
+from app.schemas.auth import (
+    AuditLogList,
+    AuditLogOut,
+    ChangePasswordRequest,
+    LoginRequest,
+    TokenOut,
+    UserCreate,
+    UserOut,
+    UserUpdate,
+)
+from app.services.audit_service import record_audit
+from app.utils.deps import get_current_user, require_admin
+
+router = APIRouter(prefix="/api", tags=["auth"])
+_failures: dict[str, list[float]] = defaultdict(list)
+_ip_failures: dict[str, list[float]] = defaultdict(list)
+_last_prune: float = 0.0
+_DUMMY_HASH = hash_password("dummy-password-for-timing")
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "?"
+
+
+def _throttle_key(request: Request, username: str) -> str:
+    return f"{_client_ip(request)}|{username.lower()}"
+
+
+def _prune_store(store: dict[str, list[float]], now: float, window: int) -> None:
+    expired = [k for k, vals in store.items() if not [t for t in vals if now - t < window]]
+    for k in expired:
+        store.pop(k, None)
+
+
+def _maybe_prune(now: float, window: int) -> None:
+    global _last_prune
+    if now - _last_prune < 60:
+        return
+    _last_prune = now
+    _prune_store(_failures, now, window)
+    _prune_store(_ip_failures, now, window)
+
+
+@router.post("/auth/login", response_model=TokenOut)
+def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    s = get_settings()
+    ip = _client_ip(request)
+    key = _throttle_key(request, body.username)
+    now = time.time()
+    _maybe_prune(now, s.login_window_seconds)
+
+    _failures[key] = [t for t in _failures[key] if now - t < s.login_window_seconds]
+    _ip_failures[ip] = [t for t in _ip_failures[ip] if now - t < s.login_window_seconds]
+    if len(_failures[key]) >= s.login_max_failures or len(_ip_failures[ip]) >= s.login_max_failures * 4:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Muitas tentativas. Aguarde alguns minutos.")
+
+    user = db.query(User).filter(User.username == body.username).first()
+    ok = verify_password(body.password, user.password_hash if user else _DUMMY_HASH)
+    if not (user and ok and user.is_active):
+        _failures[key].append(now)
+        _ip_failures[ip].append(now)
+        record_audit(db, "auth.login_failed", "auth", username=body.username, request=request)
+        db.commit()
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuário ou senha inválidos.")
+
+    _failures.pop(key, None)
+    record_audit(db, "auth.login", "auth", user=user, request=request)
+    db.commit()
+    return TokenOut(access_token=create_access_token(user.username, user.role))
+
+
+@router.get("/auth/me", response_model=UserOut)
+def me(user: User = Depends(get_current_user)):
+    return user
+
+
+@router.post("/auth/change-password", status_code=204)
+def change_password(
+    body: ChangePasswordRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not verify_password(body.current_password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Senha atual incorreta.")
+    user.password_hash = hash_password(body.new_password)
+    record_audit(db, "auth.change_password", "user", user=user, target_id=user.id, request=request)
+    db.commit()
+
+
+@router.get("/users", response_model=list[UserOut])
+def list_users(_: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return db.query(User).order_by(User.id).all()
+
+
+@router.post("/users", response_model=UserOut, status_code=201)
+def create_user(
+    body: UserCreate,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    if db.query(User).filter(User.username == body.username).first():
+        raise HTTPException(status.HTTP_409_CONFLICT, "Nome de usuário já existe.")
+    u = User(username=body.username, password_hash=hash_password(body.password), role=body.role)
+    db.add(u)
+    db.flush()
+    record_audit(
+        db,
+        "user.create",
+        "user",
+        user=admin,
+        target_id=u.id,
+        request=request,
+        detail=f"username={u.username} role={u.role}",
+    )
+    db.commit()
+    return u
+
+
+@router.patch("/users/{uid}", response_model=UserOut)
+def update_user(
+    uid: int,
+    body: UserUpdate,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    u = db.get(User, uid)
+    if not u:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Usuário não encontrado.")
+    if u.id == admin.id:
+        if body.is_active is False:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Não é possível desativar o próprio usuário.")
+        if body.role is not None and body.role != "admin":
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Não é possível remover o próprio perfil de administrador.")
+
+    changes: list[str] = []
+    if body.role is not None and body.role != u.role:
+        u.role = body.role
+        changes.append(f"role={body.role}")
+    if body.is_active is not None and body.is_active != u.is_active:
+        u.is_active = body.is_active
+        changes.append(f"is_active={body.is_active}")
+    if body.password is not None:
+        u.password_hash = hash_password(body.password)
+        changes.append("password_reset")
+
+    if changes:
+        record_audit(
+            db,
+            "user.update",
+            "user",
+            user=admin,
+            target_id=u.id,
+            request=request,
+            detail=" ".join(changes),
+        )
+        db.commit()
+    return u
+
+
+@router.get("/audit", response_model=AuditLogList)
+def list_audit_logs(
+    action: str | None = Query(None, max_length=48),
+    username: str | None = Query(None, max_length=64),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    _: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    qs = db.query(AuditLog)
+    if action:
+        qs = qs.filter(AuditLog.action == action)
+    if username:
+        qs = qs.filter(AuditLog.username == username)
+    total = qs.count()
+    rows = qs.order_by(AuditLog.id.desc()).offset(skip).limit(limit).all()
+    return AuditLogList(items=[AuditLogOut.model_validate(r) for r in rows], total=total)

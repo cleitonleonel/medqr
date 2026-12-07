@@ -1,0 +1,95 @@
+import jsQR from 'jsqr'
+import { FormatError, b64uDecode, fromUtf8, gunzip, utf8 } from './compression'
+import { decrypt, sha256Hex } from './crypto'
+import { validatePayload } from './medicalPayload'
+import type { MedicalPayload } from '@/types/medical'
+import type { Mode } from './qrEncoder'
+
+export interface Fragment { mode: Mode; gid: string; idx: number; total: number; chunk: string }
+
+/** Extrai o envelope MQ1 de texto puro, #MQ1... ou URL https://.../ler#MQ1... */
+export function extractEnvelope(text: string): string {
+  const s = text.trim()
+  const hashIdx = s.indexOf('#')
+  if (hashIdx >= 0) {
+    const frag = s.slice(hashIdx + 1).trim()
+    if (frag.startsWith('MQ')) return frag
+  }
+  return s
+}
+
+export function parseFragment(text: string): Fragment {
+  const parts = extractEnvelope(text).split('.')
+  if (parts.length < 6 || !parts[0].startsWith('MQ')) throw new FormatError('Este QR Code não é uma identificação médica MedQR.')
+  if (parts[0] !== 'MQ1') throw new FormatError(`Versão de envelope não suportada: ${parts[0]}.`)
+  const [, mode, gid, i, n] = parts
+  const chunk = parts.slice(5).join('.')
+  if (mode !== 'G' && mode !== 'E') throw new FormatError('Modo de codificação desconhecido.')
+  const idx = Number(i), total = Number(n)
+  if (!Number.isInteger(idx) || !Number.isInteger(total) || idx < 1 || idx > total || total > 99) throw new FormatError('Numeração de fragmento inválida.')
+  return { mode, gid, idx, total, chunk }
+}
+
+export interface Progress { gid: string; mode: Mode; total: number; have: number[] }
+
+/** Estado dos fragmentos já lidos (para a barra "2 de 3"). Lança se houver mistura de emissões. */
+export function progressOf(texts: string[]): Progress | null {
+  if (!texts.length) return null
+  const frags = texts.map(parseFragment)
+  const f = frags[0]
+  if (frags.some((x) => x.gid !== f.gid || x.mode !== f.mode || x.total !== f.total))
+    throw new FormatError('Os QR Codes pertencem a cadastros/emissões diferentes.')
+  return { gid: f.gid, mode: f.mode, total: f.total, have: [...new Set(frags.map((x) => x.idx))].sort((a, b) => a - b) }
+}
+
+export async function reassemble(texts: string[], passphrase?: string): Promise<{ payload: MedicalPayload; warnings: string[] }> {
+  const prog = progressOf(texts)
+  if (!prog) throw new FormatError('Nenhum QR Code lido.')
+  const byIdx = new Map(texts.map(parseFragment).map((f) => [f.idx, f.chunk]))
+  const missing = Array.from({ length: prog.total }, (_, i) => i + 1).filter((i) => !byIdx.has(i))
+  if (missing.length) throw new FormatError(`Faltam fragmentos: ${missing.join(', ')} de ${prog.total}.`)
+  const body = Array.from({ length: prog.total }, (_, i) => byIdx.get(i + 1)).join('')
+  if ((await sha256Hex(`${prog.mode}.${body}`)).slice(0, 6) !== prog.gid) throw new FormatError('Dados corrompidos: a verificação de integridade falhou.')
+  let blob = b64uDecode(body)
+  if (prog.mode === 'E') {
+    if (!passphrase) throw new FormatError('Este QR Code é criptografado: informe a senha.')
+    blob = await decrypt(blob, passphrase, utf8('MQ1.E'))
+  }
+  let obj: unknown
+  try {
+    obj = JSON.parse(fromUtf8(gunzip(blob)))
+  } catch (e) {
+    if (e instanceof FormatError) throw e
+    throw new FormatError('Conteúdo descompactado não é JSON válido.')
+  }
+  return validatePayload(obj)
+}
+
+/** Lê um QR Code de um ImageData (câmera ou arquivo). */
+export function scanImageData(img: ImageData): string | null {
+  return jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' })?.data ?? null
+}
+
+/** Decodifica um arquivo de imagem; tenta também versões reduzidas (QR muito densos em fotos grandes). */
+export async function decodeImageFile(file: File): Promise<string | null> {
+  const bmp = await createImageBitmap(file)
+  try {
+    for (const scale of [1, 0.6, 0.35]) {
+      const maxSide = 2400
+      const k = Math.min(scale, maxSide / Math.max(bmp.width, bmp.height))
+      const w = Math.max(64, Math.round(bmp.width * k)), h = Math.max(64, Math.round(bmp.height * k))
+      const canvas = document.createElement('canvas')
+      canvas.width = w
+      canvas.height = h
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, w, h)
+      ctx.drawImage(bmp, 0, 0, w, h)
+      const text = scanImageData(ctx.getImageData(0, 0, w, h))
+      if (text) return text
+    }
+    return null
+  } finally {
+    bmp.close()
+  }
+}

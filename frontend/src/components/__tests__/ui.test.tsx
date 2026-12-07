@@ -1,0 +1,144 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MedicalView } from '@/components/MedicalView'
+import Login from '@/pages/Login'
+import Reader from '@/pages/Reader'
+import Users from '@/pages/Users'
+import { Api } from '@/services/api'
+import type { MedicalPayload } from '@/types/medical'
+
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+  Toaster: () => null,
+}))
+
+vi.mock('@/services/auth', () => ({
+  useAuth: vi.fn(() => ({
+    user: { id: 1, username: 'admin', role: 'admin' },
+    loading: false,
+    offline: false,
+    login: vi.fn(),
+    logout: vi.fn(),
+  })),
+}))
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+describe('MedicalView (Carteira & Leitor Offline)', () => {
+  it('renderiza dados médicos críticos, alergias, medicamentos e contatos', () => {
+    const payload: MedicalPayload = {
+      version: 1,
+      type: 'medical_id',
+      issued_at: '2026-12-07',
+      person: {
+        name: 'Maria Clara Souza',
+        birth_date: '1988-05-12',
+        sex: 'F',
+        blood_type: 'O-',
+        city: 'Vitória',
+        state: 'ES',
+      },
+      medical: {
+        drug_allergies: ['Dipirona', 'Penicilina'],
+        chronic_diseases: ['Asma'],
+        vaccines: ['Tétano 2025'],
+        organ_donor: 'sim',
+        advance_directives: 'Sem restrições.',
+      },
+      medications: [{ name: 'Budesonida', dosage: '200 mcg', posology: '12/12h' }],
+      emergency_contacts: [{ name: 'João Souza', relationship: 'Esposo', phone: '(27) 99999-1111' }],
+      additional_info: 'Carrega inalador na bolsa.',
+    }
+
+    render(<MedicalView payload={payload} />)
+    expect(screen.getByText('Maria Clara Souza')).toBeInTheDocument()
+    expect(screen.getByText('O-')).toBeInTheDocument()
+    expect(screen.getByText(/Dipirona/)).toBeInTheDocument()
+    expect(screen.getByText(/Penicilina/)).toBeInTheDocument()
+    expect(screen.getByText('Asma')).toBeInTheDocument()
+    expect(screen.getByText('Tétano 2025')).toBeInTheDocument()
+    expect(screen.getByText(/Sim, doador de órgãos/i)).toBeInTheDocument()
+    expect(screen.getByText('Sem restrições.')).toBeInTheDocument()
+    expect(screen.getByText('Budesonida')).toBeInTheDocument()
+    expect(screen.getByText('João Souza')).toBeInTheDocument()
+    expect(screen.getByText('Carrega inalador na bolsa.')).toBeInTheDocument()
+  })
+})
+
+describe('Reader (Leitor Offline /ler)', () => {
+  it('exibe controles principais de câmera, imagem e colar código MQ1', () => {
+    render(
+      <MemoryRouter>
+        <Reader />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('heading', { name: /Ler QR Code/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Usar a câmera/i })).toBeInTheDocument()
+    expect(screen.getByText(/Enviar imagem/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Ou cole o código/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Decodificar/i })).toBeDisabled()
+  })
+})
+
+describe('Login (/login)', () => {
+  it('renderiza formulário de acesso e link para leitor offline sem login', () => {
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>,
+    )
+    expect(screen.getByLabelText(/Usuário/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Senha/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Entrar/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Ler QR Code/i })).toHaveAttribute('href', '/ler')
+  })
+})
+
+describe('Users (Administração & Auditoria LGPD)', () => {
+  beforeEach(() => {
+    vi.spyOn(Api, 'listUsers').mockResolvedValue([
+      { id: 1, username: 'admin', role: 'admin', is_active: true, created_at: '2026-12-07T12:00:00Z' },
+      { id: 2, username: 'enf.ana', role: 'operator', is_active: true, created_at: '2026-12-07T13:00:00Z' },
+    ])
+    vi.spyOn(Api, 'listAudit').mockResolvedValue({
+      total: 1,
+      items: [
+        {
+          id: 10,
+          user_id: 1,
+          username: 'admin',
+          action: 'person.create',
+          target_type: 'person',
+          target_id: '42',
+          ip: '127.0.0.1',
+          detail: null,
+          created_at: '2026-12-07T14:00:00Z',
+        },
+      ],
+    })
+  })
+
+  it('lista usuários, protege o próprio admin e exibe aba de auditoria LGPD', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <Users />
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => expect(screen.getByText('enf.ana')).toBeInTheDocument())
+    // O próprio admin (id=1) não tem botão "Desativar", mas o operador (id=2) tem
+    expect(screen.getAllByRole('button', { name: /Desativar/i })).toHaveLength(1)
+
+    // Alterna para a aba Auditoria
+    await user.click(screen.getByRole('tab', { name: /Auditoria/i }))
+    await waitFor(() => expect(screen.getByText('person.create')).toBeInTheDocument())
+  })
+})

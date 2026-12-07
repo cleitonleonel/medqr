@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""Utilitário de linha de comando estilo Django para gerenciamento do MedQR.
+
+Comandos disponíveis:
+    poetry run python manage.py migrate
+    poetry run python manage.py makemigrations [-n NOME]
+    poetry run python manage.py showmigrations
+    poetry run python manage.py create_admin [--username USER] [--password PASS]
+    poetry run python manage.py generate-keys
+    poetry run python manage.py runserver [--host 127.0.0.1] [--port 8000] [--no-reload]
+    poetry run python manage.py dev [--port 8000]
+    poetry run python manage.py test [--backend-only | --frontend-only]
+    poetry run python manage.py visual-qa [--screenshots] [--out-dir DIR]
+"""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import os
+import secrets
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parent
+BACKEND_DIR = ROOT_DIR / "backend"
+FRONTEND_DIR = ROOT_DIR / "frontend"
+
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+
+def _load_env() -> None:
+    """Carrega backend/.env (ou .env da raiz) e garante cwd=backend/ para caminhos SQLite relativos."""
+    from dotenv import load_dotenv
+
+    os.chdir(BACKEND_DIR)
+    for candidate in (BACKEND_DIR / ".env", ROOT_DIR / ".env"):
+        if candidate.is_file():
+            load_dotenv(candidate, override=False)
+            break
+
+
+def _alembic_config():
+    from alembic.config import Config
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    return cfg
+
+
+def cmd_migrate(_args: argparse.Namespace) -> int:
+    from alembic import command
+
+    _load_env()
+    print("Aplicando migrações Alembic (upgrade head)...")
+    command.upgrade(_alembic_config(), "head")
+    print("Migrações aplicadas com sucesso.")
+    return 0
+
+
+def cmd_makemigrations(args: argparse.Namespace) -> int:
+    from alembic import command
+
+    _load_env()
+    name = args.name or "auto"
+    command.revision(_alembic_config(), message=name, autogenerate=True)
+    return 0
+
+
+def cmd_showmigrations(_args: argparse.Namespace) -> int:
+    from alembic import command
+
+    _load_env()
+    print("=== Versão atual no banco ===")
+    command.current(_alembic_config(), verbose=True)
+    print("\n=== Histórico de migrações ===")
+    command.history(_alembic_config())
+    return 0
+
+
+def cmd_create_admin(args: argparse.Namespace) -> int:
+    _load_env()
+    from app.core.security import hash_password
+    from app.database import SessionLocal
+    from app.models import User
+
+    username = args.username or input("Username [admin]: ").strip() or "admin"
+    password = args.password
+    if not password:
+        pwd1 = getpass.getpass("Password (mín. 10 chars): ")
+        pwd2 = getpass.getpass("Password (novamente): ")
+        if pwd1 != pwd2:
+            print("Erro: as senhas não conferem.", file=sys.stderr)
+            return 1
+        password = pwd1
+
+    if len(password) < 10:
+        print("Erro: a senha deve ter no mínimo 10 caracteres.", file=sys.stderr)
+        return 1
+
+    with SessionLocal() as db:
+        user = db.query(User).filter(User.username == username).first()
+        if user:
+            user.password_hash = hash_password(password)
+            user.role = "admin"
+            user.is_active = True
+            action = "atualizado"
+        else:
+            user = User(username=username, password_hash=hash_password(password), role="admin", is_active=True)
+            db.add(user)
+            action = "criado"
+        db.commit()
+    print(f"Administrador '{username}' {action} com sucesso.")
+    return 0
+
+
+def cmd_generate_keys(_args: argparse.Namespace) -> int:
+    """Gera chaves fortes aleatórias para o .env."""
+    print(f"SECRET_KEY={secrets.token_urlsafe(48)}")
+    print(f"POSTGRES_PASSWORD={secrets.token_urlsafe(24)}")
+    return 0
+
+
+def _ensure_dev_env() -> None:
+    """Garante backend/.env mínimo para desenvolvimento local se ainda não existir."""
+    env_file = BACKEND_DIR / ".env"
+    if env_file.exists():
+        return
+    env_file.write_text(
+        "ENVIRONMENT=development\n"
+        "DATABASE_URL=sqlite:///./medqr.db\n"
+        f"SECRET_KEY={secrets.token_urlsafe(48)}\n"
+        "ADMIN_USERNAME=admin\n"
+        "ADMIN_PASSWORD=admin-dev-123\n"
+        "CORS_ORIGINS=http://localhost:5173\n",
+        encoding="utf-8",
+    )
+    print(f"Arquivo criado para desenvolvimento: {env_file.relative_to(ROOT_DIR)} (admin / admin-dev-123)")
+
+
+def cmd_runserver(args: argparse.Namespace) -> int:
+    _ensure_dev_env()
+    cmd_migrate(args)
+    cmd = [
+        sys.executable,
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--host",
+        args.host,
+        "--port",
+        str(args.port),
+    ]
+    if not args.no_reload:
+        cmd.append("--reload")
+    print(f"Subindo MedQR API em http://{args.host}:{args.port} (docs: /docs)")
+    return subprocess.call(cmd, cwd=BACKEND_DIR)
+
+
+def _pick_free_port(preferred: int, host: str = "127.0.0.1") -> int:
+    """Retorna a porta preferida se livre, ou busca a próxima porta disponível."""
+    for port in range(preferred, preferred + 50):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if s.connect_ex((host, port)) != 0:
+                return port
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind((host, 0))
+        return int(s.getsockname()[1])
+
+
+def cmd_dev(args: argparse.Namespace) -> int:
+    """Sobe backend (FastAPI) e frontend (Vite) simultaneamente para testes locais."""
+    _ensure_dev_env()
+    cmd_migrate(args)
+    npm = shutil.which("npm")
+    if not npm:
+        print("Erro: 'npm' não encontrado no PATH.", file=sys.stderr)
+        return 1
+
+    port = _pick_free_port(args.port)
+    if port != args.port:
+        print(f"Aviso: porta {args.port} já está em uso; usando a porta {port} para a API do MedQR.")
+
+    env = os.environ.copy()
+    env["VITE_PROXY_TARGET"] = f"http://127.0.0.1:{port}"
+
+    back = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "app.main:app", "--reload", "--host", "127.0.0.1", "--port", str(port)],
+        cwd=BACKEND_DIR,
+    )
+    front = subprocess.Popen([npm, "run", "dev"], cwd=FRONTEND_DIR, env=env)
+    print(f"\nMedQR em execução:\n  Frontend: http://localhost:5173\n  Backend:  http://127.0.0.1:{port}/docs\n  (Ctrl+C para encerrar ambos)\n")
+
+    def _shutdown(*_a):
+        for p in (front, back):
+            if p.poll() is None:
+                p.terminate()
+
+    signal.signal(signal.SIGINT, _shutdown)
+    signal.signal(signal.SIGTERM, _shutdown)
+
+    try:
+        while back.poll() is None and front.poll() is None:
+            try:
+                back.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                continue
+    except KeyboardInterrupt:
+        _shutdown()
+    finally:
+        _shutdown()
+        for p in (front, back):
+            try:
+                p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                p.kill()
+    return 0
+
+
+def cmd_test(args: argparse.Namespace) -> int:
+    """Executa o gate completo de qualidade (ruff, AppSec, pytest, vitest, typecheck)."""
+    steps: list[tuple[str, list[str], Path]] = []
+    if not args.frontend_only:
+        steps.extend([
+            ("Ruff lint", [sys.executable, "-m", "ruff", "check", "--no-cache", "backend", "manage.py", "scripts"], ROOT_DIR),
+            (
+                "Auditoria AppSec",
+                [sys.executable, ".agents/skills/medqr-appsec-lgpd/scripts/security_audit.py"],
+                ROOT_DIR,
+            ),
+            ("Pytest (SQLite limpo)", [sys.executable, "-m", "pytest", "-q"], ROOT_DIR),
+        ])
+    if not args.backend_only:
+        npm = shutil.which("npm") or "npm"
+        steps.extend([
+            ("Vitest (Frontend)", [npm, "test"], FRONTEND_DIR),
+            ("Typecheck (TypeScript)", [npm, "run", "typecheck"], FRONTEND_DIR),
+        ])
+
+    for label, cmd, cwd in steps:
+        print(f"\n==> {label}")
+        rc = subprocess.call(cmd, cwd=cwd)
+        if rc != 0:
+            print(f"❌ Falha em: {label}", file=sys.stderr)
+            return rc
+    print("\n✅ Todas as verificações passaram.")
+    return 0
+
+
+def cmd_visual_qa(args: argparse.Namespace) -> int:
+    """Executa auditoria visual responsiva em Chrome Headless (Desktop/Tablet/Mobile, Light/Dark)."""
+    cmd = [sys.executable, str(ROOT_DIR / "scripts" / "visual_qa_audit.py")]
+    if args.screenshots:
+        cmd.append("--screenshots")
+    if args.out_dir:
+        cmd.extend(["--out-dir", args.out_dir])
+    return subprocess.call(cmd, cwd=ROOT_DIR)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="manage.py",
+        description="CLI de gerenciamento, migrações e desenvolvimento do MedQR.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_mig = sub.add_parser("migrate", help="Aplica as migrações pendentes (alembic upgrade head).")
+    p_mig.set_defaults(func=cmd_migrate)
+
+    p_make = sub.add_parser("makemigrations", help="Gera nova migração Alembic a partir dos models.")
+    p_make.add_argument("-n", "--name", default=None, help="Nome descritivo para a migração.")
+    p_make.set_defaults(func=cmd_makemigrations)
+
+    p_show = sub.add_parser("showmigrations", help="Exibe a versão atual e o histórico de migrações.")
+    p_show.set_defaults(func=cmd_showmigrations)
+
+    for alias in ("create_admin", "createsuperuser"):
+        p_adm = sub.add_parser(alias, help="Cria ou atualiza um usuário administrador.")
+        p_adm.add_argument("--username", default=None, help="Username do administrador.")
+        p_adm.add_argument("--password", default=None, help="Senha do administrador (mín. 10 chars).")
+        p_adm.set_defaults(func=cmd_create_admin)
+
+    p_keys = sub.add_parser("generate-keys", help="Gera SECRET_KEY e POSTGRES_PASSWORD fortes para o .env.")
+    p_keys.set_defaults(func=cmd_generate_keys)
+
+    p_run = sub.add_parser("runserver", help="Aplica migrações e inicia apenas a API FastAPI.")
+    p_run.add_argument("--host", default="127.0.0.1")
+    p_run.add_argument("--port", type=int, default=8000)
+    p_run.add_argument("--no-reload", action="store_true")
+    p_run.set_defaults(func=cmd_runserver)
+
+    p_dev = sub.add_parser("dev", help="Inicia backend (FastAPI) e frontend (Vite) juntos.")
+    p_dev.add_argument("--port", type=int, default=8000)
+    p_dev.set_defaults(func=cmd_dev)
+
+    p_test = sub.add_parser("test", help="Executa lint, auditoria AppSec, pytest, vitest e typecheck.")
+    p_test.add_argument("--backend-only", action="store_true")
+    p_test.add_argument("--frontend-only", action="store_true")
+    p_test.set_defaults(func=cmd_test)
+
+    p_vqa = sub.add_parser("visual-qa", help="Auditoria visual em Chrome Headless (Desktop/Tablet/Mobile, Light/Dark).")
+    p_vqa.add_argument("--screenshots", action="store_true", help="Salva screenshots PNG de todas as telas.")
+    p_vqa.add_argument("--out-dir", default="/tmp/medqr_visual_qa", help="Diretório para salvar screenshots.")
+    p_vqa.set_defaults(func=cmd_visual_qa)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

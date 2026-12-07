@@ -1,0 +1,16 @@
+.env
+*.db
+uploads/
+shared/**
+skills/**
+scripts/**
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+node_modules/
+dist/
+.venv/
+.agents
+tsconfig.tsbuildinfo

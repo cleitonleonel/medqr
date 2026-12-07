@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  backend-lint-and-appsec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - name: Ruff lint
+        run: ruff check --no-cache backend manage.py scripts
+      - name: AppSec static audit
+        run: python3 .agents/skills/medqr-appsec-lgpd/scripts/security_audit.py
+
+  backend-sqlite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install system deps
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-dejavu-core libgl1 libglib2.0-0
+      - name: Install Python deps
+        run: pip install -r backend/requirements-dev.txt
+      - name: Pytest (SQLite)
+        working-directory: backend
+        run: pytest -q
+
+  backend-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: medqr_test
+          POSTGRES_USER: medqr
+          POSTGRES_PASSWORD: medqr_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install system deps
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-dejavu-core libgl1 libglib2.0-0
+      - name: Install Python deps
+        run: pip install -r backend/requirements-dev.txt
+      - name: Run Alembic migrations on PostgreSQL 16
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://medqr:medqr_ci_password@localhost:5432/medqr_test
+          ENVIRONMENT: development
+          SECRET_KEY: ci-secret-key-with-at-least-thirty-two-characters
+        run: alembic upgrade head
+      - name: Pytest (PostgreSQL 16)
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://medqr:medqr_ci_password@localhost:5432/medqr_test
+        run: pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        run: npm ci
+      - working-directory: frontend
+        run: npm test
+      - working-directory: frontend
+        run: npm run typecheck
+      - working-directory: frontend
+        run: npm run build
