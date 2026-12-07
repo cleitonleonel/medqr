@@ -1,10 +1,28 @@
-FROM python:3.12-slim
+FROM python:3.12-slim AS builder
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core \
-    && rm -rf /var/lib/apt/lists/*
+# Em arquiteturas sem wheels pré-compiladas (ex.: armhf/armv7l em Raspberry Pi 32-bit),
+# instala toolchain e headers para compilar Pillow (JPEG/PNG/FreeType/WebP) e zxing-cpp.
+RUN arch="$(dpkg --print-architecture)" \
+    && if [ "$arch" != "amd64" ] && [ "$arch" != "arm64" ]; then \
+         apt-get update && apt-get install -y --no-install-recommends \
+             build-essential cmake ninja-build libatomic1 \
+             libjpeg-dev zlib1g-dev libfreetype-dev libwebp-dev \
+         && rm -rf /var/lib/apt/lists/*; \
+       fi
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r requirements.txt
+
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/opt/venv/bin:$PATH"
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    fonts-dejavu-core libatomic1 libjpeg62-turbo libfreetype6 libwebp7 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /opt/venv /opt/venv
+WORKDIR /app
 COPY . .
 RUN useradd -m medqr && mkdir -p /data/uploads && chown -R medqr /app /data
 USER medqr
