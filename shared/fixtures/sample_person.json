@@ -1,0 +1,45 @@
+{
+ "personal": {
+  "full_name": "José da Conceição Ñandú",
+  "birth_date": "1990-01-01",
+  "sex": "M",
+  "phone": "(27) 99999-0000",
+  "city": "Vitória",
+  "state": "ES",
+  "cpf": "52998224725",
+  "address": "Rua das Flores, 10"
+ },
+ "medical": {
+  "blood_type": "O",
+  "rh_factor": "+",
+  "drug_allergies": [
+   "Dipirona",
+   "Penicilina"
+  ],
+  "chronic_diseases": [
+   "Diabetes tipo 2"
+  ],
+  "seizures": "Uma crise em 2015"
+ },
+ "medications": [
+  {
+   "name": "Losartana",
+   "dosage": "50 mg",
+   "posology": "1-0-1"
+  }
+ ],
+ "emergency_contacts": [
+  {
+   "name": "Maria",
+   "relationship": "Esposa",
+   "phone": "27999999999"
+  }
+ ],
+ "professionals": [
+  {
+   "name": "Dra. Ana",
+   "specialty": "Cardiologia"
+  }
+ ],
+ "additional_info": "Usa marca-passo. Atenção ç ã é ü — 日本語"
+}

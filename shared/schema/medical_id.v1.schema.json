@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "medqr/medical_id.v1",
+  "title": "MedQR medical_id v1",
+  "type": "object",
+  "required": ["version", "type", "person"],
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "type": { "const": "medical_id" },
+    "issued_at": { "type": "string", "format": "date" },
+    "person": {
+      "type": "object", "required": ["name"],
+      "properties": {
+        "name": { "type": "string" }, "birth_date": { "type": "string", "format": "date" },
+        "sex": { "enum": ["F", "M", "O"] }, "blood_type": { "type": "string" },
+        "phone": { "type": "string" }, "city": { "type": "string" }, "state": { "type": "string" }, "notes": { "type": "string" }
+      }
+    },
+    "medical": {
+      "type": "object",
+      "properties": {
+        "drug_allergies": { "$ref": "#/$defs/strings" }, "food_allergies": { "$ref": "#/$defs/strings" },
+        "drug_intolerances": { "$ref": "#/$defs/strings" }, "chronic_diseases": { "$ref": "#/$defs/strings" },
+        "neurological_conditions": { "$ref": "#/$defs/strings" }, "cardiovascular_conditions": { "$ref": "#/$defs/strings" },
+        "respiratory_conditions": { "$ref": "#/$defs/strings" }, "surgeries": { "$ref": "#/$defs/strings" },
+        "hospitalizations": { "$ref": "#/$defs/strings" }, "other_conditions": { "$ref": "#/$defs/strings" },
+        "seizures": { "type": "string" },
+        "vaccines": { "$ref": "#/$defs/strings" },
+        "organ_donor": { "enum": ["sim", "nao", "nao_informado"] },
+        "advance_directives": { "type": "string" }
+      }
+    },
+    "medications": { "type": "array", "items": { "type": "object", "required": ["name"], "properties": { "name": {"type":"string"}, "dosage": {"type":"string"}, "presentation": {"type":"string"}, "time": {"type":"string"}, "posology": {"type":"string"}, "notes": {"type":"string"} } } },
+    "emergency_contacts": { "type": "array", "items": { "type": "object", "required": ["name"], "properties": { "name": {"type":"string"}, "relationship": {"type":"string"}, "phone": {"type":"string"}, "alt_phone": {"type":"string"} } } },
+    "professionals": { "type": "array", "items": { "type": "object", "required": ["name"], "properties": { "name": {"type":"string"}, "specialty": {"type":"string"}, "phone": {"type":"string"}, "institution": {"type":"string"} } } },
+    "additional_info": { "type": "string" }
+  },
+  "$defs": { "strings": { "type": "array", "items": { "type": "string" } } },
+  "additionalProperties": true
+}
