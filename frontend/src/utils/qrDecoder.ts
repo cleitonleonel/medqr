@@ -80,12 +80,27 @@ export function scanImageData(img: ImageData): string | null {
   return jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' })?.data ?? null
 }
 
-/** Decodifica um arquivo de imagem; tenta também versões reduzidas (QR muito densos em fotos grandes). */
+/** Tenta usar o BarcodeDetector nativo do navegador (Chrome/Android/Edge) para leitura mais rápida de QRs densos. */
+export async function detectNativeQr(source: ImageBitmap | HTMLCanvasElement | HTMLVideoElement): Promise<string | null> {
+  const BD = (globalThis as unknown as { BarcodeDetector?: new (opts: { formats: string[] }) => { detect: (s: unknown) => Promise<{ rawValue?: string }[]> } }).BarcodeDetector
+  if (!BD) return null
+  try {
+    const detector = new BD({ formats: ['qr_code'] })
+    const hits = await detector.detect(source)
+    return hits.find((h) => h.rawValue)?.rawValue ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Decodifica um arquivo de imagem; tenta BarcodeDetector nativo e jsQR em múltiplas escalas. */
 export async function decodeImageFile(file: File): Promise<string | null> {
   const bmp = await createImageBitmap(file)
   try {
-    for (const scale of [1, 0.6, 0.35]) {
-      const maxSide = 2400
+    const native = await detectNativeQr(bmp)
+    if (native) return native
+    for (const scale of [1, 0.75, 0.5, 0.35]) {
+      const maxSide = 2600
       const k = Math.min(scale, maxSide / Math.max(bmp.width, bmp.height))
       const w = Math.max(64, Math.round(bmp.width * k)), h = Math.max(64, Math.round(bmp.height * k))
       const canvas = document.createElement('canvas')

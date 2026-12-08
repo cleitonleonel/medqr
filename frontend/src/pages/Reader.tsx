@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useOnline } from '@/layouts/AppLayout'
 import type { MedicalPayload } from '@/types/medical'
-import { reassemble, decodeImageFile, progressOf, scanImageData, type Progress } from '@/utils/qrDecoder'
+import { reassemble, decodeImageFile, detectNativeQr, progressOf, scanImageData, type Progress } from '@/utils/qrDecoder'
 import { refreshSigningPublicKey, type SignatureStatus } from '@/utils/signature'
 
 function Camera_({ onText, onStop }: { onText: (t: string) => void; onStop: () => void }) {
@@ -20,20 +20,27 @@ function Camera_({ onText, onStop }: { onText: (t: string) => void; onStop: () =
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!
     let last = 0
+    let busyFrame = false
     const tick = (now: number) => {
       const v = video.current
       if (!live || !v) return
-      if (v.readyState >= 2 && now - last > 90) {
+      if (!busyFrame && v.readyState >= 2 && now - last > 100) {
         last = now
-        const k = Math.min(1, 900 / v.videoWidth)
+        busyFrame = true
+        const k = Math.min(1, 1280 / v.videoWidth)
         canvas.width = Math.round(v.videoWidth * k); canvas.height = Math.round(v.videoHeight * k)
         ctx.drawImage(v, 0, 0, canvas.width, canvas.height)
-        const t = scanImageData(ctx.getImageData(0, 0, canvas.width, canvas.height))
-        if (t) onText(t)
+        detectNativeQr(canvas)
+          .then((native) => {
+            if (!live) return
+            const t = native || scanImageData(ctx.getImageData(0, 0, canvas.width, canvas.height))
+            if (t) onText(t)
+          })
+          .finally(() => { busyFrame = false })
       }
       raf = requestAnimationFrame(tick)
     }
-    navigator.mediaDevices?.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false })
+    navigator.mediaDevices?.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
       .then((s) => { stream = s; if (!live) return s.getTracks().forEach((t) => t.stop()); video.current!.srcObject = s; return video.current!.play().then(() => { raf = requestAnimationFrame(tick) }) })
       .catch((e) => setErr(e?.name === 'NotAllowedError' ? 'Permissão da câmera negada. Libere o acesso ou envie uma imagem.' : 'Não foi possível abrir a câmera. Envie uma imagem do QR Code.'))
     return () => { live = false; cancelAnimationFrame(raf); stream?.getTracks().forEach((t) => t.stop()) }
