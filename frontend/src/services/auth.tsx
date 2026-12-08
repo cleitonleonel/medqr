@@ -18,7 +18,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(!!getToken())
   const [offline, setOffline] = useState(false)
 
-  const logout = useCallback(() => { setToken(null); setUser(null); setLoading(false) }, [])
+  const logout = useCallback(() => {
+    window.google?.accounts?.id?.disableAutoSelect?.()
+    setToken(null)
+    setUser(null)
+    setLoading(false)
+  }, [])
 
   useEffect(() => {
     window.addEventListener('medqr:logout', logout)

@@ -103,6 +103,41 @@ describe('Login (/login)', () => {
     expect(screen.getByRole('link', { name: /Experimentar sem cadastro/i })).toHaveAttribute('href', '/demo')
     expect(screen.getByRole('link', { name: /Ler QR Code/i })).toHaveAttribute('href', '/ler')
   })
+
+  it('inicializa Google GIS com auto_select, FedCM e prompt quando habilitado', async () => {
+    const initialize = vi.fn()
+    const renderButton = vi.fn()
+    const prompt = vi.fn()
+    const cancel = vi.fn()
+    vi.spyOn(Api, 'authConfig').mockResolvedValue({
+      google_enabled: true,
+      google_client_id: 'test-client.apps.googleusercontent.com',
+    })
+    window.google = {
+      accounts: {
+        id: { initialize, renderButton, prompt, cancel, disableAutoSelect: vi.fn() },
+      },
+    }
+
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => expect(initialize).toHaveBeenCalled())
+    expect(initialize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        client_id: 'test-client.apps.googleusercontent.com',
+        auto_select: true,
+        use_fedcm_for_prompt: true,
+        use_fedcm_for_button: true,
+      }),
+    )
+    expect(renderButton).toHaveBeenCalled()
+    expect(prompt).toHaveBeenCalled()
+    delete window.google
+  })
 })
 
 describe('Demo (Modo Sandbox /demo)', () => {

@@ -15,7 +15,13 @@ declare global {
             callback: (resp: { credential?: string }) => void
             auto_select?: boolean
             cancel_on_tap_outside?: boolean
+            itp_support?: boolean
+            use_fedcm_for_prompt?: boolean
+            use_fedcm_for_button?: boolean
           }) => void
+          prompt: () => void
+          disableAutoSelect: () => void
+          cancel: () => void
           renderButton: (
             parent: HTMLElement,
             options: {
@@ -100,6 +106,11 @@ export function GoogleSignInButton({ mode = 'signin', onPending }: Props) {
 
         window.google.accounts.id.initialize({
           client_id: clientId,
+          auto_select: mode === 'signin',
+          cancel_on_tap_outside: true,
+          itp_support: true,
+          use_fedcm_for_prompt: true,
+          use_fedcm_for_button: true,
           callback: async (resp) => {
             if (!resp.credential) return
             setBusy(true)
@@ -137,12 +148,20 @@ export function GoogleSignInButton({ mode = 'signin', onPending }: Props) {
           width,
           locale: 'pt-BR',
         })
+
+        // Habilita login direto / 1 clique (One Tap + FedCM) para contas já autorizadas
+        if (mode === 'signin') {
+          window.google.accounts.id.prompt()
+        }
       })
       .catch(() => {
         /* Bloqueador de scripts ou sem internet: não quebra a tela */
       })
 
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      window.google?.accounts?.id?.cancel?.()
+    }
   }, [config, loginWithToken, mode, navigate, onPending])
 
   if (!config?.google_enabled || !config.google_client_id) return null
