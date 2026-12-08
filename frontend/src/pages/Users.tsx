@@ -1,8 +1,9 @@
-import { Check, KeyRound, Loader2, Mail, Shield, UserCheck, UserPlus, UserX, X } from 'lucide-react'
+import { Check, KeyRound, Loader2, Mail, Shield, Trash2, UserCheck, UserPlus, UserX, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input, Select } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -25,9 +26,10 @@ export default function Users() {
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<'operator' | 'admin'>('operator')
 
-  // Redefinição de senha rápida
+  // Redefinição de senha rápida e confirmação de exclusão
   const [resetId, setResetId] = useState<number | null>(null)
   const [resetPass, setResetPass] = useState('')
+  const [delUser, setDelUser] = useState<UserItem | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -124,6 +126,21 @@ export default function Users() {
     try {
       await Api.rejectUser(u.id)
       toast.success(`Solicitação de ${u.username} recusada.`)
+      await load()
+    } catch (err) {
+      toast.error(apiError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onDeleteUser = async () => {
+    if (!delUser) return
+    setBusy(true)
+    try {
+      await Api.deleteUser(delUser.id)
+      toast.success(`Usuário ${delUser.username} excluído permanentemente.`)
+      setDelUser(null)
       await load()
     } catch (err) {
       toast.error(apiError(err))
@@ -294,6 +311,15 @@ export default function Users() {
                             {u.is_active ? <UserX className="size-4" /> : <UserCheck className="size-4" />}
                             {u.is_active ? 'Desativar' : 'Reativar'}
                           </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="min-h-11 text-destructive hover:text-destructive"
+                            aria-label={`Excluir ${u.username}`}
+                            onClick={() => setDelUser(u)}
+                          >
+                            <Trash2 className="size-4" />Excluir
+                          </Button>
                         </>
                       )}
                     </div>
@@ -351,6 +377,22 @@ export default function Users() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={!!delUser} onOpenChange={(o) => !o && setDelUser(null)}>
+        <DialogContent>
+          <DialogTitle>Excluir usuário permanentemente?</DialogTitle>
+          <DialogDescription>
+            A conta <strong>{delUser?.username}</strong> e os cadastros vinculados a ela serão removidos do servidor. QR Codes já impressos continuam legíveis offline.
+          </DialogDescription>
+          <div className="mt-5 flex justify-end gap-2">
+            <DialogClose asChild><Button variant="outline">Cancelar</Button></DialogClose>
+            <Button variant="destructive" disabled={busy} onClick={onDeleteUser}>
+              {busy ? <Loader2 className="animate-spin" /> : <Trash2 className="size-4" />}
+              Excluir usuário
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

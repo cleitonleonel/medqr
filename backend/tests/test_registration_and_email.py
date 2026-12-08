@@ -106,3 +106,11 @@ def test_public_registration_approval_and_rejection_flow(client, auth):
     # Login recusado permanece bloqueado
     rej_login = client.post("/api/auth/login", json={"username": "carlos.teste", "password": "SenhaForte12345!"})
     assert rej_login.status_code == 403
+
+    # 6. Exclusão permanente de usuário: operador não pode (403), admin não pode se auto-excluir (400), admin exclui outro (204)
+    assert client.delete(f"/api/users/{u2['id']}", headers=op_headers).status_code == 403
+    me_admin = client.get("/api/auth/me", headers=auth).json()
+    assert client.delete(f"/api/users/{me_admin['id']}", headers=auth).status_code == 400
+    assert client.delete(f"/api/users/{u2['id']}", headers=auth).status_code == 204
+    remaining = [u["username"] for u in client.get("/api/users", headers=auth).json()]
+    assert "carlos.teste" not in remaining

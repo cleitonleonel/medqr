@@ -1,5 +1,6 @@
 import time
 from collections import defaultdict
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
@@ -7,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.security import create_access_token, hash_password, verify_password
 from app.database import get_db
-from app.models import AuditLog, User
+from app.models import AuditLog, Person, User
 from app.schemas.auth import (
     AuditLogList,
     AuditLogOut,
@@ -283,6 +284,43 @@ def reject_user(
     db.commit()
     db.refresh(u)
     return u
+
+
+@router.delete("/users/{uid}", status_code=204)
+def delete_user(
+    uid: int,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    u = db.get(User, uid)
+    if not u:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Usuário não encontrado.")
+    if u.id == admin.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Não é possível excluir o próprio usuário.")
+
+    # Remove fotos de pessoas pertencentes a este usuário (anti-path-traversal confinado a UPLOAD_DIR)
+    upload_root = Path(get_settings().upload_dir).resolve()
+    owned = db.query(Person).filter(Person.owner_id == u.id).all()
+    for person in owned:
+        if person.photo_path:
+            candidate = (upload_root / Path(person.photo_path).name).resolve()
+            if candidate.parent == upload_root and candidate.is_file():
+                candidate.unlink(missing_ok=True)
+
+    uname = u.username
+    removed_persons = len(owned)
+    db.delete(u)
+    record_audit(
+        db,
+        "user.delete",
+        "user",
+        user=admin,
+        target_id=uid,
+        request=request,
+        detail=f"username={uname} persons_removed={removed_persons}",
+    )
+    db.commit()
 
 
 @router.get("/audit", response_model=AuditLogList)

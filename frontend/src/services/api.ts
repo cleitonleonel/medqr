@@ -113,6 +113,7 @@ export const Api = {
     http.post<{ user: UserItem; email_sent: boolean }>(`/users/${id}/approve`).then((r) => r.data),
   rejectUser: (id: number) =>
     http.post<UserItem>(`/users/${id}/reject`).then((r) => r.data),
+  deleteUser: (id: number) => http.delete(`/users/${id}`),
   listAudit: (params?: { action?: string; username?: string; skip?: number; limit?: number }) =>
     http.get<{ items: AuditLogItem[]; total: number }>('/audit', { params }).then((r) => r.data),
 }
