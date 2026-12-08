@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { b64uDecode, b64uEncode, gunzip, gzip } from '../compression'
-import { buildPayload, validatePayload } from '../medicalPayload'
+import { buildPayload, payloadToPersonData, validatePayload } from '../medicalPayload'
 import { encodePayload, splitFragments } from '../qrEncoder'
 import { progressOf, reassemble } from '../qrDecoder'
 import { verifyPayloadSignature } from '../signature'
@@ -91,5 +91,22 @@ describe('ida e volta no frontend', () => {
     expect(await verifyPayloadSignature(signedFx.payload, signedFx.public_key)).toBe('verified')
     expect(await verifyPayloadSignature(signedFx.tampered_payload, signedFx.public_key)).toBe('invalid')
     expect(await verifyPayloadSignature(payload as unknown as Record<string, unknown>, signedFx.public_key)).toBe('unsigned')
+  })
+
+  it('reconstrói PersonData editável a partir de um payload decodificado (ida e volta)', () => {
+    const restored = payloadToPersonData(payload)
+    expect(restored.personal.full_name).toBe(payload.person.name)
+    expect(restored.medical.blood_type).toBe('O')
+    expect(restored.medical.rh_factor).toBe('+')
+    expect(restored.medical.drug_allergies).toEqual(payload.medical?.drug_allergies ?? [])
+    expect(buildPayload(restored, payload.issued_at)).toEqual(payload)
+
+    const abNeg = payloadToPersonData({
+      version: 1,
+      type: 'medical_id',
+      person: { name: 'Ana Teste', blood_type: 'AB-' },
+    })
+    expect(abNeg.medical.blood_type).toBe('AB')
+    expect(abNeg.medical.rh_factor).toBe('-')
   })
 })

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,6 +10,7 @@ import Login from '@/pages/Login'
 import Reader from '@/pages/Reader'
 import Register from '@/pages/Register'
 import Users from '@/pages/Users'
+import { encodePayload, splitFragments } from '@/utils/qrEncoder'
 import { Api } from '@/services/api'
 import type { MedicalPayload } from '@/types/medical'
 
@@ -113,6 +114,7 @@ describe('Demo (Modo Sandbox /demo)', () => {
       </MemoryRouter>,
     )
     expect(screen.getByText(/Modo Sandbox/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Baixar Carteirinha PNG/i })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Decodificador \(\/ler\)/i })).toHaveAttribute('href', '/ler')
     expect(screen.getByRole('button', { name: /Copiar MQ1/i })).toBeInTheDocument()
     const nameInput = screen.getByLabelText(/Nome completo/i)
@@ -122,6 +124,20 @@ describe('Demo (Modo Sandbox /demo)', () => {
 
     await user.click(screen.getByRole('tab', { name: /Estilo QR/i }))
     expect(screen.getByText(/MedQR Clínico/i)).toBeInTheDocument()
+
+    // Fluxo de importar QR MQ1 para editar e reemitir sem cadastro
+    const importedEnc = await encodePayload({
+      version: 1,
+      type: 'medical_id',
+      person: { name: 'Carla Importada QR', blood_type: 'AB+' },
+      medical: { drug_allergies: ['Amoxicilina'] },
+    })
+    const [fragment] = await splitFragments(importedEnc, 1200)
+    await user.click(screen.getByRole('tab', { name: /Importar QR/i }))
+    fireEvent.change(screen.getByLabelText(/Ou cole o código do protocolo MQ1/i), { target: { value: fragment } })
+    await user.click(screen.getByRole('button', { name: /Carregar ficha no editor/i }))
+
+    await waitFor(() => expect(screen.getByLabelText(/Nome completo/i)).toHaveValue('Carla Importada QR'))
   })
 })
 

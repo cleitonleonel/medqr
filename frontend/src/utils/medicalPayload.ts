@@ -1,5 +1,6 @@
 import { FormatError } from './compression'
 import type { MedicalPayload, PersonData } from '@/types/medical'
+import { emptyPerson } from '@/types/schema'
 
 export const PAYLOAD_VERSION = 1
 export const PAYLOAD_TYPE = 'medical_id'
@@ -66,4 +67,68 @@ export function validatePayload(obj: unknown): { payload: MedicalPayload; warnin
   for (const k of ['medications', 'emergency_contacts', 'professionals'] as const)
     if (k in p && !Array.isArray(p[k])) throw new FormatError(`Campo '${k}' inválido.`)
   return { payload: p, warnings }
+}
+
+/** Reconstrói um PersonData editável a partir de um MedicalPayload decodificado de um QR MQ1. */
+export function payloadToPersonData(p: MedicalPayload): PersonData {
+  const btRaw = (p.person.blood_type ?? '').trim().toUpperCase()
+  const btMatch = btRaw.match(/^(AB|A|B|O)\s*([+-])?$/)
+  const bloodType = (btMatch?.[1] ?? '') as PersonData['medical']['blood_type']
+  const rhFactor = (btMatch?.[2] ?? '') as PersonData['medical']['rh_factor']
+  const m = p.medical ?? {}
+  const asList = (v: string[] | string | undefined): string[] => (Array.isArray(v) ? [...v] : [])
+  const asText = (v: string[] | string | undefined): string => (typeof v === 'string' ? v : '')
+
+  return {
+    personal: {
+      ...emptyPerson.personal,
+      full_name: p.person.name ?? '',
+      birth_date: p.person.birth_date ?? '',
+      sex: (p.person.sex ?? '') as PersonData['personal']['sex'],
+      phone: p.person.phone ?? '',
+      city: p.person.city ?? '',
+      state: p.person.state ?? '',
+      notes: p.person.notes ?? '',
+    },
+    medical: {
+      ...emptyPerson.medical,
+      blood_type: bloodType,
+      rh_factor: rhFactor,
+      drug_allergies: asList(m.drug_allergies),
+      food_allergies: asList(m.food_allergies),
+      drug_intolerances: asList(m.drug_intolerances),
+      chronic_diseases: asList(m.chronic_diseases),
+      neurological_conditions: asList(m.neurological_conditions),
+      cardiovascular_conditions: asList(m.cardiovascular_conditions),
+      respiratory_conditions: asList(m.respiratory_conditions),
+      surgeries: asList(m.surgeries),
+      hospitalizations: asList(m.hospitalizations),
+      seizures: asText(m.seizures),
+      other_conditions: asList(m.other_conditions),
+      vaccines: asList(m.vaccines),
+      organ_donor: asText(m.organ_donor) as PersonData['medical']['organ_donor'],
+      advance_directives: asText(m.advance_directives),
+    },
+    medications: (p.medications ?? []).map((med) => ({
+      name: med.name ?? '',
+      dosage: med.dosage ?? '',
+      presentation: med.presentation ?? '',
+      time: med.time ?? '',
+      posology: med.posology ?? '',
+      notes: med.notes ?? '',
+    })),
+    emergency_contacts: (p.emergency_contacts ?? []).map((ec) => ({
+      name: ec.name ?? '',
+      relationship: ec.relationship ?? '',
+      phone: ec.phone ?? '',
+      alt_phone: ec.alt_phone ?? '',
+    })),
+    professionals: (p.professionals ?? []).map((dr) => ({
+      name: dr.name ?? '',
+      specialty: dr.specialty ?? '',
+      phone: dr.phone ?? '',
+      institution: dr.institution ?? '',
+    })),
+    additional_info: p.additional_info ?? '',
+  }
 }

@@ -51,7 +51,7 @@
 
 Experimente o **MedQR** em produção:
 - **🔗 Plataforma completa:** **[https://medqr.isolutionstech.com.br/](https://medqr.isolutionstech.com.br/)**
-- **🧪 Modo Sandbox (teste agora sem cadastro):** **[https://medqr.isolutionstech.com.br/demo](https://medqr.isolutionstech.com.br/demo)**
+- **🧪 Modo Sandbox (sem cadastro — edite, baixe carteirinha CR80 PNG ou importe um QR antigo para atualizar):** **[https://medqr.isolutionstech.com.br/demo](https://medqr.isolutionstech.com.br/demo)**
 - **📷 Leitor / Decodificador Offline (sem login):** **[https://medqr.isolutionstech.com.br/ler](https://medqr.isolutionstech.com.br/ler)**
 
 ---
