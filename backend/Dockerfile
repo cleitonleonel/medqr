@@ -6,7 +6,7 @@ RUN arch="$(dpkg --print-architecture)" \
     && if [ "$arch" != "amd64" ] && [ "$arch" != "arm64" ]; then \
          apt-get update && apt-get install -y --no-install-recommends \
              build-essential cmake ninja-build libatomic1 \
-             libjpeg-dev zlib1g-dev libfreetype-dev libwebp-dev \
+             libffi-dev libjpeg-dev zlib1g-dev libfreetype-dev libwebp-dev \
          && rm -rf /var/lib/apt/lists/*; \
        fi
 RUN python -m venv /opt/venv
@@ -26,7 +26,7 @@ RUN arch="$(dpkg --print-architecture)" \
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/opt/venv/bin:$PATH"
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    fonts-dejavu-core libatomic1 libjpeg62-turbo libfreetype6 libwebp7 libpq5 \
+    fonts-dejavu-core libatomic1 libffi8 libjpeg62-turbo libfreetype6 libwebp7 libpq5 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app

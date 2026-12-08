@@ -1,7 +1,6 @@
 .env
 *.db
 uploads/
-shared/**
 skills/**
 scripts/**
 __pycache__/
