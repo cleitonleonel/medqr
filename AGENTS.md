@@ -8,10 +8,10 @@ Estas diretrizes aplicam-se a todas as sessões de IA que operarem neste reposit
 - **CI (`.github/workflows/ci.yml`):** valida `ruff`, auditoria AppSec (`security_audit.py`), `pytest` em SQLite limpo e PostgreSQL 16, `vitest`, `tsc --noEmit` e `vite build` a cada push/PR.
 
 ## 2. Verificações Obrigatórias Antes de Concluir
-Sempre validar todas as camadas afetadas após a última edição antes de reportar sucesso (ou via comando único `poetry run python manage.py test`):
+Sempre validar todas as camadas afetadas após a última edição e **antes de qualquer commit** (nunca subir commit sem rodar os testes, inclusive em ajustes de CI/CD, workflows ou documentação — ou via comando único `poetry run python manage.py test`):
 - **Lint Python:** `poetry run ruff check --no-cache backend manage.py`
-- **Auditoria AppSec:** `poetry run python .agents/skills/medqr-appsec-lgpd/scripts/security_audit.py`
-- **Backend em SQLite limpo:** `poetry run pytest -q` (usa banco temporário e não depende de `medqr.db` local).
+- **Auditoria AppSec:** `poetry run python backend/tools/security_audit.py`
+- **Backend em SQLite limpo + integridade de workflows:** `poetry run pytest -q` (usa banco temporário, valida `backend/tests/test_workflows.py` e não depende de `medqr.db` local).
 - **Backend em PostgreSQL 16 (quando disponível ou no CI):** validar a suíte completa contra um banco temporário PostgreSQL confirmando `engine.dialect.name == "postgresql"` e removendo o banco ao final.
 - **Frontend & Paridade Python ⇄ TypeScript:** `cd frontend && npm test && npm run typecheck && npm run build` (valida decodificação das fixtures em `shared/fixtures/`).
 
