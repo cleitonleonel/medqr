@@ -6,6 +6,8 @@ import type { MedicalPayload } from '@/types/medical'
 export const FORMAT_PREFIX = 'MQ1'
 /** Limite de caracteres por QR Code (igual ao QR_MAX_CHARS do backend). */
 export const DEFAULT_MAX_CHARS = 900
+/** Limite máximo de caracteres por QR para manter a logo central com leitura rápida. */
+export const LOGO_MAX_CHARS = 700
 
 export type Mode = 'G' | 'E'
 export interface Encoded { mode: Mode; body: string; rawBytes: number; gzipBytes: number }
@@ -102,7 +104,8 @@ function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: n
 }
 
 export async function qrDataUrl(text: string, ecc: 'L' | 'M' | 'Q' = 'M', width = 480, visual?: QRVisualConfig): Promise<string> {
-  const effectiveEcc = visual?.embedLogo && (ecc === 'L' || ecc === 'M') ? 'Q' : ecc
+  const useLogo = Boolean(visual?.embedLogo) && text.length <= LOGO_MAX_CHARS
+  const effectiveEcc = useLogo && (ecc === 'L' || ecc === 'M') ? 'Q' : ecc
   if (!visual || typeof document === 'undefined') {
     return QRCode.toDataURL(text, { errorCorrectionLevel: effectiveEcc, margin: 4, width, color: { dark: visual?.fgColor ?? '#000000', light: visual?.bgColor ?? '#ffffff' } })
   }
@@ -181,7 +184,7 @@ export async function qrDataUrl(text: string, ecc: 'L' | 'M' | 'Q' = 'M', width 
     }
   }
 
-  if (visual.embedLogo) {
+  if (useLogo) {
     const badge = Math.round(dim * 0.15)
     const pad = Math.max(3, Math.round(badge * 0.10))
     const cx = dim / 2

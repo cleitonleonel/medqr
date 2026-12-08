@@ -381,7 +381,18 @@ def generate_dynamic_qr(
     if not (cleaned.startswith("http://") or cleaned.startswith("https://")):
         raise HTTPException(422, "URL base inválida.")
     url = f"{cleaned}/p/{p.public_token}"
-    png, _ = qr_service.render_qr_png(url, ecc="M")
+    png, _ = qr_service.render_qr_png(
+        url,
+        ecc="M",
+        visual=qr_service.QRVisualOptions(
+            style="rounded",
+            eye_style="rounded",
+            fg_color="#14213D",
+            bg_color="#FFFFFF",
+            gradient_color="#0F766E",
+            embed_logo=True,
+        ),
+    )
     p.qr_count += 1
     record_audit(db, "person.generate_dynamic_qr", "person", user=user, target_id=p.id, request=request)
     db.commit()

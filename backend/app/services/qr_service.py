@@ -219,6 +219,11 @@ def reassemble(texts: list[str], passphrase: str | None = None) -> tuple[dict, l
 
 
 # ---------------------------------------------------------------- render
+# Acima deste limite de caracteres em um único QR, a logo central é omitida
+# automaticamente para evitar ECC Q em matriz muito densa (leitura garantida em 4,4 cm).
+LOGO_MAX_CHARS = 700
+
+
 @dataclass
 class QRVisualOptions:
     style: str = "square"          # square | rounded | dots | classy
@@ -312,7 +317,8 @@ def render_qr_png(
     from PIL import Image, ImageDraw
 
     v = visual or QRVisualOptions()
-    effective_ecc = "Q" if (v.embed_logo and ecc in ("L", "M")) else ecc
+    use_logo = v.embed_logo and len(text) <= LOGO_MAX_CHARS
+    effective_ecc = "Q" if (use_logo and ecc in ("L", "M")) else ecc
     qr = qrcode.QRCode(version=None, error_correction=ECC[effective_ecc], box_size=box_size, border=border)
     qr.add_data(text)
     try:
@@ -327,7 +333,7 @@ def render_qr_png(
         and v.fg_color.upper() == "#000000"
         and v.bg_color.upper() == "#FFFFFF"
         and not v.gradient_color
-        and not v.embed_logo
+        and not use_logo
     ):
         img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
         buf = io.BytesIO()
@@ -380,7 +386,7 @@ def render_qr_png(
             else:
                 draw.rectangle([x0, y0, x1, y1], fill=color)
 
-    if v.embed_logo:
+    if use_logo:
         _draw_center_logo(img, bg_rgb)
 
     buf = io.BytesIO()

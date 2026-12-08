@@ -17,7 +17,7 @@ import { printBlob, saveBlob, saveDataUrl } from '@/lib/utils'
 import { Api, apiError, tooLarge, type QROptions, type QRResult, type TooLarge } from '@/services/api'
 import type { PersonOut } from '@/types/medical'
 import { buildPayload } from '@/utils/medicalPayload'
-import { DEFAULT_MAX_CHARS, DEFAULT_QR_VISUAL, QR_PRESETS, type QREyeStyle, type QRModuleStyle, type QRVisualConfig } from '@/utils/qrEncoder'
+import { DEFAULT_MAX_CHARS, DEFAULT_QR_VISUAL, LOGO_MAX_CHARS, QR_PRESETS, type QREyeStyle, type QRModuleStyle, type QRVisualConfig } from '@/utils/qrEncoder'
 
 type Action = 'qr' | 'pdf' | 'png' | 'print' | 'lockscreen' | 'sticker'
 
@@ -433,7 +433,9 @@ export default function PersonDetail() {
                 </div>
 
                 <p className="text-xs text-muted-foreground">
-                  Com a logo no centro, a correção de erros é elevada automaticamente para Q (25%) para leitura rápida em qualquer câmera.
+                  {preview.chars > LOGO_MAX_CHARS
+                    ? `Este QR tem ${preview.chars} caracteres (acima de ${LOGO_MAX_CHARS}): a logo central é omitida automaticamente para manter leitura rápida pela câmera.`
+                    : `A logo central é aplicada automaticamente em QRs de até ${LOGO_MAX_CHARS} caracteres (e no QR dinâmico), elevando o ECC para Q (25%).`}
                 </p>
               </Card>
             </TabsContent>
