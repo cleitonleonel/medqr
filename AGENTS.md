@@ -7,13 +7,16 @@ Estas diretrizes aplicam-se a todas as sessões de IA que operarem neste reposit
 - **Stage seguro:** nunca executar `git add -A` cegamente para não versionar arquivos locais ignoráveis (`backend/medqr.db`, `.env`, `backend/.env`, `backend/.venv`, `frontend/node_modules`, `uploads/`, caches).
 - **CI (`.github/workflows/ci.yml`):** valida `ruff`, auditoria AppSec (`security_audit.py`), `pytest` em SQLite limpo e PostgreSQL 16, `vitest`, `tsc --noEmit` e `vite build` a cada push/PR.
 
-## 2. Verificações Obrigatórias Antes de Concluir
-Sempre validar todas as camadas afetadas após a última edição e **antes de qualquer commit** (nunca subir commit sem rodar os testes, inclusive em ajustes de CI/CD, workflows ou documentação — ou via comando único `poetry run python manage.py test`):
-- **Lint Python:** `poetry run ruff check --no-cache backend manage.py`
-- **Auditoria AppSec:** `poetry run python backend/tools/security_audit.py`
-- **Backend em SQLite limpo + integridade de workflows:** `poetry run pytest -q` (usa banco temporário, valida `backend/tests/test_workflows.py` e não depende de `medqr.db` local).
-- **Backend em PostgreSQL 16 (quando disponível ou no CI):** validar a suíte completa contra um banco temporário PostgreSQL confirmando `engine.dialect.name == "postgresql"` e removendo o banco ao final.
-- **Frontend & Paridade Python ⇄ TypeScript:** `cd frontend && npm test && npm run typecheck && npm run build` (valida decodificação das fixtures em `shared/fixtures/`).
+## 2. Verificações Obrigatórias Antes de Qualquer Commit
+**Regra inviolável antes de todo commit** (sem exceções — inclusive ajustes de CI/CD, workflows, UI ou documentação):
+1. **Criar ou atualizar testes automatizados** (backend e/ou frontend) sempre que houver nova funcionalidade, correção de bug ou alteração de fluxo/workflow.
+2. **Executar sempre as baterias completas de backend, frontend e segurança** após a última edição (ou via `poetry run python manage.py test`):
+   - **Lint Python:** `poetry run ruff check --no-cache backend manage.py`
+   - **Auditoria AppSec (segurança):** `poetry run python backend/tools/security_audit.py`
+   - **Backend em SQLite limpo + integridade de workflows:** `poetry run pytest -q` (usa banco temporário, valida `backend/tests/test_workflows.py` e não depende de `medqr.db` local).
+   - **Backend em PostgreSQL 16 (quando disponível ou no CI):** validar a suíte completa contra um banco temporário PostgreSQL confirmando `engine.dialect.name == "postgresql"` e removendo o banco ao final.
+   - **Frontend & Paridade Python ⇄ TypeScript:** `cd frontend && npm test && npm run typecheck && npm run build` (valida decodificação das fixtures em `shared/fixtures/`).
+3. **Atualizar `README.md` e `docs/`** sempre que a mudança impactar funcionalidades, rotas da API, variáveis de ambiente, deploy ou o protocolo `MQ1`.
 
 ## 3. Arquitetura, Privacidade (LGPD) e Protocolo QR Offline (`MQ1`)
 - **Minimização de dados no QR:** CPF, endereço e foto **nunca** entram no payload do QR Code (`build_payload`).
@@ -31,3 +34,10 @@ As demandas seguem o fluxo enxuto da skill `.agents/skills/squad/SKILL.md` (tria
 - **Engenheiro AppSec & LGPD (`medqr-appsec-lgpd`):** auditoria defensiva (OWASP + LGPD dados sensíveis de saúde), Nginx CSP/headers, proteção contra GZIP/image bomb, rate limit e execução de `scripts/security_audit.py`.
 - **Designer UI/UX & PWA (`medqr-designer-ux-pwa`):** experiência mobile-first, alvos de toque `>= 44px`, WCAG AA, temas claro/escuro, leitor offline e legibilidade da carteira PDF/PNG.
 - **Engenheiro de QA & Testes (`medqr-qa-engenheiro`):** testes automatizados positivos/negativos/regressão, paridade `shared/fixtures`, SQLite + PostgreSQL 16 e gates de CI.
+
+## 5. Radar de Feedback da Comunidade (GitHub, TabNews e Menções)
+No início de novas sessões voltadas a planejamento/evolução, após entregas relevantes ou sempre que solicitado, consultar rapidamente se há novos feedbacks, bugs ou sugestões da comunidade antes de propor próximos passos:
+- **GitHub Issues:** `https://api.github.com/repos/cleitonleonel/medqr/issues?state=open` (verificar issues abertas e comentários recentes).
+- **TabNews:** `https://www.tabnews.com.br/api/v1/contents/cleitonlc/medqr-uma-aplicacao-para-armazenar-informacoes-medicas-em-qr-codes-com-leitura-offline/children` (ler novos comentários/sugestões na thread oficial).
+- **Menções externas:** quando aplicável, buscar menções recentes por `"MedQR"` ou `"medqr.isolutionstech.com.br"` em fóruns e redes técnicas.
+- **Formato de entrega:** resumir apenas o que for novo (priorizado por impacto × esforço), sinalizando se alguma sugestão impacta LGPD/privacidade ou o contrato `MQ1`.

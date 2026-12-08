@@ -113,6 +113,8 @@ describe('Demo (Modo Sandbox /demo)', () => {
       </MemoryRouter>,
     )
     expect(screen.getByText(/Modo Sandbox/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Decodificador \(\/ler\)/i })).toHaveAttribute('href', '/ler')
+    expect(screen.getByRole('button', { name: /Copiar MQ1/i })).toBeInTheDocument()
     const nameInput = screen.getByLabelText(/Nome completo/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Paciente Teste Sandbox')

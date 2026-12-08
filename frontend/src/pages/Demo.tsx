@@ -1,4 +1,4 @@
-import { Download, Eye, FlaskConical, Palette, PenLine, RotateCcw, ScanLine, Sparkles, UserPlus } from 'lucide-react'
+import { Copy, Download, ExternalLink, Eye, FlaskConical, Palette, PenLine, RotateCcw, ScanLine, Sparkles, UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -74,6 +74,17 @@ export default function Demo() {
     }
   }
 
+  const copyProtocol = async () => {
+    try {
+      const enc = await encodePayload(payload)
+      const [first] = await splitFragments(enc, DEFAULT_MAX_CHARS)
+      await navigator.clipboard.writeText(first)
+      toast.success('Código MQ1 copiado! Cole em /ler para testar a decodificação.')
+    } catch {
+      toast.error('Não foi possível copiar o protocolo MQ1.')
+    }
+  }
+
   return (
     <div className="space-y-6 rise">
       <Card className="flex flex-col gap-4 border-primary/25 bg-primary-container/35 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
@@ -109,26 +120,41 @@ export default function Demo() {
             <CardFront data={data} />
             <CardBack data={data} qrUrl={preview.qrUrl} qrCount={preview.fragments || 1} />
             <PayloadMeter p={preview} max={DEFAULT_MAX_CHARS} />
-            <div className="flex flex-wrap gap-2 border-t border-border/70 pt-3">
-              <Button
-                type="button"
-                variant="tonal"
-                size="sm"
-                className="min-h-10 flex-1"
-                disabled={!preview.qrUrl}
-                onClick={() => preview.qrUrl && saveDataUrl(preview.qrUrl, 'medqr-demo-qr.png')}
-              >
-                <Download className="size-4" />Baixar QR PNG
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-10"
-                onClick={() => { setData(DEMO_PERSON); setVisual(DEFAULT_QR_VISUAL); toast.success('Dados de exemplo restaurados.') }}
-              >
-                <RotateCcw className="size-4" />Resetar
-              </Button>
+            <div className="space-y-2 border-t border-border/70 pt-3">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="tonal"
+                  size="sm"
+                  className="min-h-11 flex-1"
+                  disabled={!preview.qrUrl}
+                  onClick={() => preview.qrUrl && saveDataUrl(preview.qrUrl, 'medqr-demo-qr.png')}
+                >
+                  <Download className="size-4" />Baixar QR PNG
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11"
+                  onClick={() => { setData(DEMO_PERSON); setVisual(DEFAULT_QR_VISUAL); toast.success('Dados de exemplo restaurados.') }}
+                >
+                  <RotateCcw className="size-4" />Resetar
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline" size="sm" className="min-h-11 flex-1">
+                  <Link to="/ler">
+                    <ExternalLink className="size-4" />Decodificador (/ler)
+                  </Link>
+                </Button>
+                <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={copyProtocol}>
+                  <Copy className="size-4" />Copiar MQ1
+                </Button>
+              </div>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Escaneou o QR acima com a câmera do celular? Use o <Link to="/ler" className="font-semibold text-primary hover:underline">Decodificador de protocolo (/ler)</Link> para colar ou ler o código <code>MQ1</code> offline.
+              </p>
             </div>
           </Card>
         </aside>

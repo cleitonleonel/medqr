@@ -36,6 +36,7 @@
   </p>
 
   <p>
+    <a href="#-schema-do-protocolo-offline-mq1">🧬 Schema MQ1</a> ·
     <a href="#-galeria-de-telas">📸 Telas</a> ·
     <a href="#-principais-funcionalidades">✨ Recursos</a> ·
     <a href="#-arquitetura-em-alto-nível">🏗️ Arquitetura</a> ·
@@ -51,7 +52,28 @@
 Experimente o **MedQR** em produção:
 - **🔗 Plataforma completa:** **[https://medqr.isolutionstech.com.br/](https://medqr.isolutionstech.com.br/)**
 - **🧪 Modo Sandbox (teste agora sem cadastro):** **[https://medqr.isolutionstech.com.br/demo](https://medqr.isolutionstech.com.br/demo)**
-- **📷 Leitor de QR Code (100% offline, sem login):** **[https://medqr.isolutionstech.com.br/ler](https://medqr.isolutionstech.com.br/ler)**
+- **📷 Leitor / Decodificador Offline (sem login):** **[https://medqr.isolutionstech.com.br/ler](https://medqr.isolutionstech.com.br/ler)**
+
+---
+
+## 🧬 Schema do Protocolo Offline (`MQ1`)
+
+O formato dos dados que viajam dentro do QR Code é aberto, versionado e validado em **Python e TypeScript** pelo mesmo JSON Schema:
+
+- **📄 JSON Schema oficial (`v1`):** [`shared/schema/medical_id.v1.schema.json`](shared/schema/medical_id.v1.schema.json)
+- **📦 Fixtures de paridade Python ⇄ TypeScript:** [`shared/fixtures/`](shared/fixtures/)
+- **📖 Especificação completa (GZIP, Base64URL, AES-256-GCM, Ed25519 e fragmentação):** [`docs/FORMATO_QR.md`](docs/FORMATO_QR.md)
+
+| Bloco no QR (`medical_id` v1) | Campos incluídos |
+|---|---|
+| **`person`** | `name`, `birth_date`, `sex`, `blood_type`, `phone`, `city`, `state`, `notes` |
+| **`medical`** | `drug_allergies`, `food_allergies`, `drug_intolerances`, `chronic_diseases`, `neurological_conditions`, `cardiovascular_conditions`, `respiratory_conditions`, `surgeries`, `hospitalizations`, `other_conditions`, `seizures`, `vaccines` *(opcional)*, `organ_donor`, `advance_directives` |
+| **`medications`** *(opcional)* | `name`, `dosage`, `presentation`, `time`, `posology`, `notes` |
+| **`emergency_contacts`** | `name`, `relationship`, `phone`, `alt_phone` |
+| **`professionals`** *(opcional)* | `name`, `specialty`, `phone`, `institution` |
+| **`additional_info`** *(opcional)* | Instruções rápidas de emergência |
+
+> 🔒 **Privacidade LGPD (minimização):** **CPF, endereço completo e foto nunca entram no QR Code** (`build_payload`). Campos opcionais podem ser omitidos individualmente na hora da emissão.
 
 ---
 
