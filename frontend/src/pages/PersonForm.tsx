@@ -19,12 +19,12 @@ import { MEDICAL_LISTS, type PersonData } from '@/types/medical'
 import { emptyPerson, personSchema, toFormValues } from '@/types/schema'
 
 const TABS = [
-  { id: 'pessoais', label: 'Pessoais', title: 'Dados pessoais', icon: UserRound },
-  { id: 'medico', label: 'Médicas', title: 'Informações médicas', icon: HeartPulse },
-  { id: 'medicamentos', label: 'Medicamentos', title: 'Medicamentos em uso', icon: Pill },
-  { id: 'contatos', label: 'Emergência', title: 'Contatos de emergência', icon: Phone },
-  { id: 'profissionais', label: 'Profissionais', title: 'Profissionais de saúde', icon: Stethoscope },
-  { id: 'adicionais', label: 'Adicionais', title: 'Informações adicionais', icon: FileText },
+  { id: 'pessoais', label: 'Pessoais', title: 'Dados pessoais', hint: 'Identificação básica do paciente exibida na frente da carteira.', icon: UserRound },
+  { id: 'medico', label: 'Médicas', title: 'Informações médicas', hint: 'Tipo sanguíneo, alergias e condições aparecem em destaque para a equipe médica.', icon: HeartPulse },
+  { id: 'medicamentos', label: 'Medicamentos', title: 'Medicamentos em uso', hint: 'Ajuda médicos e socorristas a evitar interações medicamentosas.', icon: Pill },
+  { id: 'contatos', label: 'Emergência', title: 'Contatos de emergência', hint: 'Aparecem no verso da carteira e permitem discagem imediata em um toque.', icon: Phone },
+  { id: 'profissionais', label: 'Profissionais', title: 'Profissionais de saúde', hint: 'Médicos e instituições que acompanham o paciente.', icon: Stethoscope },
+  { id: 'adicionais', label: 'Adicionais', title: 'Informações adicionais', hint: 'Instruções extras úteis em situações de atendimento de urgência.', icon: FileText },
 ] as const
 const tabOfError = (e: FieldErrors<PersonData>) =>
   e.personal ? 'pessoais' : e.medical ? 'medico' : e.medications ? 'medicamentos' : e.emergency_contacts ? 'contatos' : e.professionals ? 'profissionais' : 'adicionais'
@@ -93,6 +93,7 @@ export default function PersonForm() {
                 Etapa {idx + 1} de {TABS.length} · {TABS[idx].title}
               </span>
               <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{editing ? 'Editar cadastro' : 'Novo cadastro'}</h1>
+              <p className="mt-1 text-sm text-muted-foreground">{TABS[idx].hint}</p>
             </div>
           </div>
           <div className="h-1 w-full overflow-hidden rounded-full bg-surface-high">

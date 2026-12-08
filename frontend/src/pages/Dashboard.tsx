@@ -8,6 +8,13 @@ import { fmtDateTime } from '@/lib/utils'
 import { Api, apiError, type Dashboard as D } from '@/services/api'
 import { useAuth } from '@/services/auth'
 
+function greetingOfHour() {
+  const h = new Date().getHours()
+  if (h < 12) return 'Bom dia'
+  if (h < 18) return 'Boa tarde'
+  return 'Boa noite'
+}
+
 export default function Dashboard() {
   const { user } = useAuth()
   const [d, setD] = useState<D | null>(null)
@@ -25,15 +32,15 @@ export default function Dashboard() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span className="inline-flex items-center rounded-full bg-primary-container px-3 py-0.5 text-xs font-semibold text-primary-onContainer">
-            Painel MedQR
+            Cuidado &amp; Identificação Médica
           </span>
-          <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Olá, {user?.username}</h1>
+          <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{greetingOfHour()}, {user?.username}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {d
               ? d.incomplete
-                ? `${d.incomplete} cadastro(s) sem tipo sanguíneo ou contato de emergência.`
-                : 'Todos os cadastros estão completos e prontos para emissão.'
-              : 'Carregando indicadores…'}
+                ? `${d.incomplete} cadastro(s) ainda sem tipo sanguíneo ou contato de emergência.`
+                : 'Todos os cadastros estão completos e prontos para o atendimento.'
+              : 'Preparando seus indicadores…'}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -50,7 +57,7 @@ export default function Dashboard() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         {stats.map((s) => (
-          <Card key={s.label} className="flex items-center gap-4 p-5 transition-shadow hover:shadow-md">
+          <Card key={s.label} className="card-hover flex items-center gap-4 p-5">
             <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${s.tone}`}>
               <s.icon className="size-5" />
             </span>

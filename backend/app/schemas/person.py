@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime
 from typing import Literal
 
@@ -148,6 +149,9 @@ class PersonList(BaseModel):
     total: int
 
 
+_HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
 class QRRequest(BaseModel):
     encrypt: bool = False
     passphrase: str | None = Field(default=None, min_length=8, max_length=128)
@@ -159,6 +163,31 @@ class QRRequest(BaseModel):
     include_professionals: bool = True
     include_additional_info: bool = True
     include_vaccines: bool = True
+    # Personalização visual do QR Code (estilo QRFY / ME-QR)
+    qr_style: Literal["square", "rounded", "dots", "classy"] = "square"
+    qr_eye_style: Literal["square", "rounded", "circle"] = "square"
+    qr_fg_color: str = "#000000"
+    qr_bg_color: str = "#FFFFFF"
+    qr_gradient_color: str | None = None
+    embed_logo: bool = False
+
+    @field_validator("qr_fg_color", "qr_bg_color")
+    @classmethod
+    def _hex_required(cls, v: str) -> str:
+        c = v.strip()
+        if not _HEX_COLOR.match(c):
+            raise ValueError("Cor deve estar no formato hexadecimal #RRGGBB.")
+        return c.upper()
+
+    @field_validator("qr_gradient_color")
+    @classmethod
+    def _hex_optional(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        c = v.strip()
+        if not _HEX_COLOR.match(c):
+            raise ValueError("Cor do degradê deve estar no formato hexadecimal #RRGGBB.")
+        return c.upper()
 
     @field_validator("reader_url")
     @classmethod

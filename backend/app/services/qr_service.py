@@ -219,14 +219,171 @@ def reassemble(texts: list[str], passphrase: str | None = None) -> tuple[dict, l
 
 
 # ---------------------------------------------------------------- render
-def render_qr_png(text: str, ecc: str = "M", box_size: int = 10, border: int = 4) -> tuple[bytes, int]:
-    qr = qrcode.QRCode(version=None, error_correction=ECC[ecc], box_size=box_size, border=border)
+@dataclass
+class QRVisualOptions:
+    style: str = "square"          # square | rounded | dots | classy
+    eye_style: str = "square"      # square | rounded | circle
+    fg_color: str = "#000000"
+    bg_color: str = "#FFFFFF"
+    gradient_color: str | None = None
+    embed_logo: bool = False
+
+
+def _hex_to_rgb(hx: str) -> tuple[int, int, int]:
+    h = hx.lstrip("#")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+
+def _lerp_rgb(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> tuple[int, int, int]:
+    t = max(0.0, min(1.0, t))
+    return (
+        int(a[0] + (b[0] - a[0]) * t),
+        int(a[1] + (b[1] - a[1]) * t),
+        int(a[2] + (b[2] - a[2]) * t),
+    )
+
+
+def _in_finder(r: int, c: int, n: int) -> bool:
+    return (r < 7 and c < 7) or (r < 7 and c >= n - 7) or (r >= n - 7 and c < 7)
+
+
+def _draw_eye(draw, x0: int, y0: int, cell: int, eye_style: str, fg: tuple[int, int, int], bg: tuple[int, int, int]) -> None:
+    size = 7 * cell
+    outer = [x0, y0, x0 + size - 1, y0 + size - 1]
+    mid = [x0 + cell, y0 + cell, x0 + 6 * cell - 1, y0 + 6 * cell - 1]
+    inner = [x0 + 2 * cell, y0 + 2 * cell, x0 + 5 * cell - 1, y0 + 5 * cell - 1]
+    if eye_style == "circle":
+        draw.ellipse(outer, fill=fg)
+        draw.ellipse(mid, fill=bg)
+        draw.ellipse(inner, fill=fg)
+    elif eye_style == "rounded":
+        draw.rounded_rectangle(outer, radius=int(cell * 1.9), fill=fg)
+        draw.rounded_rectangle(mid, radius=int(cell * 1.3), fill=bg)
+        draw.rounded_rectangle(inner, radius=int(cell * 0.9), fill=fg)
+    else:
+        draw.rectangle(outer, fill=fg)
+        draw.rectangle(mid, fill=bg)
+        draw.rectangle(inner, fill=fg)
+
+
+def _draw_center_logo(img, bg: tuple[int, int, int]) -> None:
+    from PIL import ImageDraw
+
+    draw = ImageDraw.Draw(img)
+    w, h = img.size
+    # Logo ocupa ~19% da imagem total — seguro com ECC Q (25% de redundância).
+    badge_size = int(min(w, h) * 0.19)
+    pad = max(4, int(badge_size * 0.14))
+    cx, cy = w // 2, h // 2
+
+    # Moldura de respiro na cor de fundo
+    o0, o1 = cx - badge_size // 2 - pad, cy - badge_size // 2 - pad
+    o2, o3 = cx + badge_size // 2 + pad, cy + badge_size // 2 + pad
+    draw.rounded_rectangle([o0, o1, o2, o3], radius=int((badge_size + 2 * pad) * 0.28), fill=bg)
+
+    # Emblema oficial MedQR (quadrado arredondado vermelho + cruz branca)
+    b0, b1 = cx - badge_size // 2, cy - badge_size // 2
+    b2, b3 = cx + badge_size // 2, cy + badge_size // 2
+    draw.rounded_rectangle([b0, b1, b2, b3], radius=int(badge_size * 0.26), fill=(214, 40, 57))
+
+    arm_w = max(4, int(badge_size * 0.22))
+    arm_l = int(badge_size * 0.60)
+    # Barra vertical da cruz
+    draw.rounded_rectangle(
+        [cx - arm_w // 2, cy - arm_l // 2, cx + arm_w // 2, cy + arm_l // 2],
+        radius=max(2, arm_w // 5),
+        fill=(255, 255, 255),
+    )
+    # Barra horizontal da cruz
+    draw.rounded_rectangle(
+        [cx - arm_l // 2, cy - arm_w // 2, cx + arm_l // 2, cy + arm_w // 2],
+        radius=max(2, arm_w // 5),
+        fill=(255, 255, 255),
+    )
+
+
+def render_qr_png(
+    text: str,
+    ecc: str = "M",
+    box_size: int = 12,
+    border: int = 4,
+    visual: QRVisualOptions | None = None,
+) -> tuple[bytes, int]:
+    from PIL import Image, ImageDraw
+
+    v = visual or QRVisualOptions()
+    effective_ecc = "Q" if (v.embed_logo and ecc in ("L", "M")) else ecc
+    qr = qrcode.QRCode(version=None, error_correction=ECC[effective_ecc], box_size=box_size, border=border)
     qr.add_data(text)
     try:
         qr.make(fit=True)
     except (DataOverflowError, ValueError) as e:
         raise PayloadTooLarge(len(text), 0, 0) from e
-    img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
+
+    # Caminho rápido clássico quando sem estilização
+    if (
+        v.style == "square"
+        and v.eye_style == "square"
+        and v.fg_color.upper() == "#000000"
+        and v.bg_color.upper() == "#FFFFFF"
+        and not v.gradient_color
+        and not v.embed_logo
+    ):
+        img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        return buf.getvalue(), qr.version
+
+    matrix = qr.get_matrix()
+    total_modules = len(matrix)
+    n = total_modules - 2 * border
+    cell = max(10, box_size)
+    dim = total_modules * cell
+
+    fg_rgb = _hex_to_rgb(v.fg_color)
+    bg_rgb = _hex_to_rgb(v.bg_color)
+    grad_rgb = _hex_to_rgb(v.gradient_color) if v.gradient_color else None
+
+    img = Image.new("RGB", (dim, dim), bg_rgb)
+    draw = ImageDraw.Draw(img)
+
+    # Desenha os 3 olhos (finder patterns)
+    eye_origins = [(border, border), (border, border + n - 7), (border + n - 7, border)]
+    for er, ec in eye_origins:
+        t = ((er - border) + (ec - border)) / max(1, 2 * n)
+        eye_fg = _lerp_rgb(fg_rgb, grad_rgb, t) if grad_rgb else fg_rgb
+        _draw_eye(draw, ec * cell, er * cell, cell, v.eye_style, eye_fg, bg_rgb)
+
+    # Desenha os módulos internos
+    for r in range(n):
+        mr = r + border
+        for c in range(n):
+            mc = c + border
+            if not matrix[mr][mc] or _in_finder(r, c, n):
+                continue
+            color = _lerp_rgb(fg_rgb, grad_rgb, (r + c) / max(1, 2 * n)) if grad_rgb else fg_rgb
+            x0, y0 = mc * cell, mr * cell
+            x1, y1 = x0 + cell - 1, y0 + cell - 1
+            if v.style == "dots":
+                pad = max(1, int(cell * 0.08))
+                draw.ellipse([x0 + pad, y0 + pad, x1 - pad, y1 - pad], fill=color)
+            elif v.style == "rounded":
+                pad = max(0, int(cell * 0.04))
+                draw.rounded_rectangle([x0 + pad, y0 + pad, x1 - pad, y1 - pad], radius=max(2, int(cell * 0.34)), fill=color)
+            elif v.style == "classy":
+                # Estilo orgânico: módulo suavemente arredondado com cantos alternados
+                draw.rounded_rectangle(
+                    [x0, y0, x1, y1],
+                    radius=max(2, int(cell * 0.45)),
+                    corners=(True, False, True, False),
+                    fill=color,
+                )
+            else:
+                draw.rectangle([x0, y0, x1, y1], fill=color)
+
+    if v.embed_logo:
+        _draw_center_logo(img, bg_rgb)
+
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue(), qr.version
@@ -253,6 +410,7 @@ def build_qr_set(
     issued_at: str | None = None,
     reader_url: str | None = None,
     exclude_sections: set[str] | None = None,
+    visual: QRVisualOptions | None = None,
 ) -> QRSet:
     payload = build_payload(data, issued_at, exclude_sections=exclude_sections)
     enc = encode_payload(payload, passphrase)
@@ -261,7 +419,7 @@ def build_qr_set(
         raise PayloadTooLarge(payload_chars(enc, reader_url=reader_url), max_chars, len(texts))
     pngs, versions = [], []
     for t in texts:
-        png, v = render_qr_png(t, ecc)
+        png, v = render_qr_png(t, ecc, visual=visual)
         pngs.append(png)
         versions.append(v)
     return QRSet(
@@ -279,4 +437,4 @@ def decode_qr_image(image_bytes: bytes) -> list[str]:
         img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     except Image.DecompressionBombError as e:
         raise ValueError("Imagem excede dimensões permitidas.") from e
-    return [r.text for r in zxingcpp.read_barcodes(img) if r.text]
+    return [r.text for r in zxingcpp.read_barcodes(img, formats=zxingcpp.BarcodeFormat.QRCode) if r.text]

@@ -199,11 +199,20 @@ def _qrset(p: Person, req: QRRequest) -> qr_service.QRSet:
     if req.encrypt and not req.passphrase:
         raise HTTPException(422, "Informe uma senha (mín. 8 caracteres) para criptografar.")
     s = get_settings()
+    visual = qr_service.QRVisualOptions(
+        style=req.qr_style,
+        eye_style=req.qr_eye_style,
+        fg_color=req.qr_fg_color,
+        bg_color=req.qr_bg_color,
+        gradient_color=req.qr_gradient_color,
+        embed_logo=req.embed_logo,
+    )
     return qr_service.build_qr_set(
         p.data, passphrase=req.passphrase if req.encrypt else None,
         allow_fragments=req.allow_fragments, ecc=req.ecc, max_chars=s.qr_max_chars,
         reader_url=req.reader_url or s.qr_reader_base_url,
         exclude_sections=_exclude_sections(req),
+        visual=visual,
     )
 
 

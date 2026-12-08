@@ -1,6 +1,6 @@
 import { KeyRound, LayoutDashboard, LogOut, Moon, ScanLine, Shield, Sun, UserPlus, Users, WifiOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -40,6 +40,7 @@ export default function AppLayout() {
   const { dark, toggle } = useTheme()
   const online = useOnline()
   const navigate = useNavigate()
+  const location = useLocation()
   const [pwdOpen, setPwdOpen] = useState(false)
   const [curPwd, setCurPwd] = useState('')
   const [newPwd, setNewPwd] = useState('')
@@ -139,7 +140,11 @@ export default function AppLayout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-8"><Outlet /></main>
+      <main className="mx-auto max-w-6xl px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-8">
+        <div key={location.pathname} className="page-enter">
+          <Outlet />
+        </div>
+      </main>
 
       <nav
         className={cn(

@@ -1,6 +1,26 @@
+<p align="center">
+  <a href="https://medqr.isolutionstech.com.br/">
+    <img src="assets/logo-medqr-light.svg" alt="MedQR — Identificação Médica Offline" width="340" />
+  </a>
+</p>
+
 # MedQR — Documentação Oficial
 
+> 🌐 **Site oficial:** [https://medqr.isolutionstech.com.br/](https://medqr.isolutionstech.com.br/) · 📷 **Leitor Offline (PWA):** [https://medqr.isolutionstech.com.br/ler](https://medqr.isolutionstech.com.br/ler)
+
 **MedQR** é um sistema completo de **identificação médica de emergência** que gera carteiras físicas e digitais (CR80 em PDF/PNG, tela de bloqueio 9:16 e adesivo) com **QR Code autossuficiente e 100% offline** (protocolo `MQ1`).
+
+---
+
+## 📸 Galeria de Telas
+
+| Painel Principal (Dark · M3) | Cadastro + Prévia CR80 (Light · M3) |
+|---|---|
+| ![Painel Principal](assets/screenshots/dashboard_desktop_dark.png) | ![Cadastro e Prévia CR80](assets/screenshots/person_new_desktop_light.png) |
+
+| Emissão da Carteira & QR Offline | Leitor PWA 100% Offline |
+|---|---|
+| ![Emissão da Carteira](assets/screenshots/person_detail_desktop_light.png) | ![Leitor Offline](assets/screenshots/reader_desktop_dark.png) |
 
 Os dados médicos essenciais viajam **dentro do próprio QR Code** (JSON enxuto → GZIP → Base64 URL-safe → AES-256-GCM opcional). O leitor é um **PWA** que decodifica tudo localmente no navegador — mesmo sem sinal de internet e sem depender do servidor.
 

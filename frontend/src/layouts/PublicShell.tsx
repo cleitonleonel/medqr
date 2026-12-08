@@ -1,5 +1,5 @@
 import { Moon, Sun, WifiOff } from 'lucide-react'
-import { Link, Outlet } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useTheme } from '@/hooks/useTheme'
 import { Logo, useOnline } from './AppLayout'
@@ -8,6 +8,7 @@ import { Logo, useOnline } from './AppLayout'
 export default function PublicShell() {
   const online = useOnline()
   const { dark, toggle } = useTheme()
+  const location = useLocation()
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border/70 bg-surface-low/95 px-4 text-foreground backdrop-blur md:px-8">
@@ -31,7 +32,11 @@ export default function PublicShell() {
           </Button>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-4 py-6 md:py-10"><Outlet /></main>
+      <main className="mx-auto max-w-3xl px-4 py-6 md:py-10">
+        <div key={location.pathname} className="page-enter">
+          <Outlet />
+        </div>
+      </main>
     </div>
   )
 }

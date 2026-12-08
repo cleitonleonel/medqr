@@ -1,4 +1,4 @@
-import { AlertTriangle, Braces, Copy, Download, FileDown, FileImage, Globe, Link2, Loader2, Lock, Pencil, Printer, QrCode, RefreshCw, ShieldAlert, Smartphone, Sticker, Trash2 } from 'lucide-react'
+import { AlertTriangle, Braces, Copy, Download, FileDown, FileImage, Globe, Link2, Loader2, Lock, Palette, Pencil, Printer, QrCode, RefreshCw, ShieldAlert, Smartphone, Sparkles, Sticker, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -16,7 +16,7 @@ import { printBlob, saveBlob } from '@/lib/utils'
 import { Api, apiError, tooLarge, type QROptions, type QRResult, type TooLarge } from '@/services/api'
 import type { PersonOut } from '@/types/medical'
 import { buildPayload } from '@/utils/medicalPayload'
-import { DEFAULT_MAX_CHARS } from '@/utils/qrEncoder'
+import { DEFAULT_MAX_CHARS, DEFAULT_QR_VISUAL, QR_PRESETS, type QREyeStyle, type QRModuleStyle, type QRVisualConfig } from '@/utils/qrEncoder'
 
 type Action = 'qr' | 'pdf' | 'png' | 'print' | 'lockscreen' | 'sticker'
 
@@ -35,6 +35,7 @@ export default function PersonDetail() {
   const [incExtra, setIncExtra] = useState(true)
   const [pass, setPass] = useState('')
   const [ecc, setEcc] = useState<QROptions['ecc']>('M')
+  const [visual, setVisual] = useState<QRVisualConfig>(DEFAULT_QR_VISUAL)
   const [result, setResult] = useState<QRResult | null>(null)
   const [busy, setBusy] = useState<Action | null>(null)
   const [linkBusy, setLinkBusy] = useState(false)
@@ -51,7 +52,7 @@ export default function PersonDetail() {
   }, [p?.id, p?.has_photo])
   useEffect(() => { if (p && hash === '#emitir') issueRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [p, hash])
 
-  const preview = usePayloadPreview(p?.data ?? ({ personal: { full_name: '' } } as PersonOut['data']))
+  const preview = usePayloadPreview(p?.data ?? ({ personal: { full_name: '' } } as PersonOut['data']), DEFAULT_MAX_CHARS, visual)
   const payload = useMemo(() => (p ? buildPayload(p.data) : null), [p])
   const passInvalid = encrypt && pass.length < 8
 
@@ -68,6 +69,12 @@ export default function PersonDetail() {
       include_professionals: incPros,
       include_vaccines: incVaccines,
       include_additional_info: incExtra,
+      qr_style: visual.style,
+      qr_eye_style: visual.eyeStyle,
+      qr_fg_color: visual.fgColor,
+      qr_bg_color: visual.bgColor,
+      qr_gradient_color: visual.gradientColor,
+      embed_logo: visual.embedLogo,
     }
     setBusy(action)
     try {
@@ -176,6 +183,154 @@ export default function PersonDetail() {
               <Link2 className="size-4 shrink-0" />
               <span>Abrir pela câmera nativa (URL <code className="text-xs">#MQ1</code> — dados continuam locais no fragmento)</span>
             </label>
+            <div className="space-y-4 rounded-2xl border border-border/70 bg-surface-low p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <Palette className="size-3.5 text-primary" />Personalização do QR Code
+                </Label>
+                <label className="flex cursor-pointer items-center gap-2 rounded-full bg-card px-3 py-1 text-xs font-medium ring-1 ring-border/70">
+                  <input
+                    type="checkbox"
+                    checked={visual.embedLogo}
+                    onChange={(e) => { setResult(null); setVisual((v) => ({ ...v, embedLogo: e.target.checked })) }}
+                    className="size-3.5 accent-[hsl(var(--primary))]"
+                  />
+                  <Sparkles className="size-3.5 text-destructive" />Logo MedQR no centro
+                </label>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">Modelos prontos</span>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {QR_PRESETS.map((preset) => {
+                    const active =
+                      visual.style === preset.visual.style &&
+                      visual.eyeStyle === preset.visual.eyeStyle &&
+                      visual.fgColor === preset.visual.fgColor &&
+                      visual.gradientColor === preset.visual.gradientColor &&
+                      visual.embedLogo === preset.visual.embedLogo
+                    const swatch = preset.visual.gradientColor
+                      ? `linear-gradient(135deg, ${preset.visual.fgColor}, ${preset.visual.gradientColor})`
+                      : preset.visual.fgColor
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => { setResult(null); setVisual(preset.visual) }}
+                        className={`flex min-h-10 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium transition-all ${
+                          active
+                            ? 'border-primary bg-primary-container text-primary-onContainer shadow-sm'
+                            : 'border-border/70 bg-card text-foreground hover:bg-surface-high/60'
+                        }`}
+                      >
+                        <span className="size-5 shrink-0 rounded-full ring-1 ring-black/15" style={{ background: swatch }} />
+                        <span className="truncate">{preset.name}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">Formato dos módulos</span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {([
+                      ['square', 'Clássico'],
+                      ['rounded', 'Arredondado'],
+                      ['dots', 'Pontos'],
+                      ['classy', 'Orgânico'],
+                    ] as [QRModuleStyle, string][]).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => { setResult(null); setVisual((v) => ({ ...v, style: val })) }}
+                        className={`min-h-9 rounded-full px-3 text-xs font-medium transition-colors ${
+                          visual.style === val
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-card text-muted-foreground ring-1 ring-border/70 hover:text-foreground'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">Cantos (olhos do QR)</span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {([
+                      ['square', 'Quadrado'],
+                      ['rounded', 'Suave'],
+                      ['circle', 'Circular'],
+                    ] as [QREyeStyle, string][]).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => { setResult(null); setVisual((v) => ({ ...v, eyeStyle: val })) }}
+                        className={`min-h-9 rounded-full px-2 text-xs font-medium transition-colors ${
+                          visual.eyeStyle === val
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-card text-muted-foreground ring-1 ring-border/70 hover:text-foreground'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-xl border border-border/70 bg-card px-3 py-1.5 text-xs font-medium">
+                  <span>Cor principal</span>
+                  <input
+                    type="color"
+                    value={visual.fgColor}
+                    onChange={(e) => { setResult(null); setVisual((v) => ({ ...v, fgColor: e.target.value.toUpperCase() })) }}
+                    className="size-6 cursor-pointer rounded border-0 bg-transparent"
+                  />
+                </label>
+
+                <div className="flex min-h-10 items-center justify-between gap-2 rounded-xl border border-border/70 bg-card px-3 py-1.5 text-xs font-medium">
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(visual.gradientColor)}
+                      onChange={(e) => {
+                        setResult(null)
+                        setVisual((v) => ({ ...v, gradientColor: e.target.checked ? (v.gradientColor || '#0F766E') : null }))
+                      }}
+                      className="size-3.5 accent-[hsl(var(--primary))]"
+                    />
+                    <span>Degradê</span>
+                  </label>
+                  {visual.gradientColor && (
+                    <input
+                      type="color"
+                      value={visual.gradientColor}
+                      onChange={(e) => { setResult(null); setVisual((v) => ({ ...v, gradientColor: e.target.value.toUpperCase() })) }}
+                      className="size-6 cursor-pointer rounded border-0 bg-transparent"
+                    />
+                  )}
+                </div>
+
+                <label className="flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-xl border border-border/70 bg-card px-3 py-1.5 text-xs font-medium">
+                  <span>Fundo</span>
+                  <input
+                    type="color"
+                    value={visual.bgColor}
+                    onChange={(e) => { setResult(null); setVisual((v) => ({ ...v, bgColor: e.target.value.toUpperCase() })) }}
+                    className="size-6 cursor-pointer rounded border-0 bg-transparent"
+                  />
+                </label>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Com a logo no centro, a correção de erros é elevada automaticamente para Q (25%) para leitura rápida em qualquer câmera.
+              </p>
+            </div>
+
             <div className="space-y-2 rounded-2xl border border-border/70 bg-surface-low p-4">
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Privacidade granular no QR Code</Label>
               <div className="grid gap-2 sm:grid-cols-2">

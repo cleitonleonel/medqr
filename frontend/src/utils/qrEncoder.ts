@@ -33,6 +33,177 @@ export async function splitFragments(e: Encoded, maxChars = DEFAULT_MAX_CHARS): 
   return chunks.map((c, i) => header(e.mode, gid, i + 1, chunks.length) + c)
 }
 
-export async function qrDataUrl(text: string, ecc: 'L' | 'M' | 'Q' = 'M', width = 480): Promise<string> {
-  return QRCode.toDataURL(text, { errorCorrectionLevel: ecc, margin: 4, width, color: { dark: '#000000', light: '#ffffff' } })
+export type QRModuleStyle = 'square' | 'rounded' | 'dots' | 'classy'
+export type QREyeStyle = 'square' | 'rounded' | 'circle'
+
+export interface QRVisualConfig {
+  style: QRModuleStyle
+  eyeStyle: QREyeStyle
+  fgColor: string
+  bgColor: string
+  gradientColor: string | null
+  embedLogo: boolean
+}
+
+export const DEFAULT_QR_VISUAL: QRVisualConfig = {
+  style: 'rounded',
+  eyeStyle: 'rounded',
+  fgColor: '#14213D',
+  bgColor: '#FFFFFF',
+  gradientColor: '#0F766E',
+  embedLogo: true,
+}
+
+export const QR_PRESETS: { id: string; name: string; visual: QRVisualConfig }[] = [
+  { id: 'medqr', name: 'MedQR Clínico', visual: { style: 'rounded', eyeStyle: 'rounded', fgColor: '#14213D', bgColor: '#FFFFFF', gradientColor: '#0F766E', embedLogo: true } },
+  { id: 'emergencia', name: 'Emergência', visual: { style: 'dots', eyeStyle: 'circle', fgColor: '#14213D', bgColor: '#FFFFFF', gradientColor: '#D62839', embedLogo: true } },
+  { id: 'esmeralda', name: 'Esmeralda', visual: { style: 'classy', eyeStyle: 'rounded', fgColor: '#065F46', bgColor: '#FFFFFF', gradientColor: '#0D9488', embedLogo: true } },
+  { id: 'oceano', name: 'Oceano', visual: { style: 'dots', eyeStyle: 'rounded', fgColor: '#0F172A', bgColor: '#FFFFFF', gradientColor: '#2563EB', embedLogo: true } },
+  { id: 'ametista', name: 'Ametista', visual: { style: 'classy', eyeStyle: 'circle', fgColor: '#312E81', bgColor: '#FFFFFF', gradientColor: '#9333EA', embedLogo: true } },
+  { id: 'classico', name: 'Clássico P&B', visual: { style: 'square', eyeStyle: 'square', fgColor: '#000000', bgColor: '#FFFFFF', gradientColor: null, embedLogo: false } },
+]
+
+function hexToRgb(hex: string): [number, number, number] {
+  const h = hex.replace('#', '')
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]
+}
+
+function lerpColor(a: [number, number, number], b: [number, number, number], t: number): string {
+  const k = Math.max(0, Math.min(1, t))
+  const r = Math.round(a[0] + (b[0] - a[0]) * k)
+  const g = Math.round(a[1] + (b[1] - a[1]) * k)
+  const bl = Math.round(a[2] + (b[2] - a[2]) * k)
+  return `rgb(${r},${g},${bl})`
+}
+
+function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, alt = false) {
+  const rad = Math.min(r, w / 2, h / 2)
+  ctx.beginPath()
+  if (alt) {
+    ctx.moveTo(x + rad, y)
+    ctx.lineTo(x + w, y)
+    ctx.lineTo(x + w, y + h - rad)
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h)
+    ctx.lineTo(x, y + h)
+    ctx.lineTo(x, y + rad)
+    ctx.quadraticCurveTo(x, y, x + rad, y)
+  } else {
+    ctx.moveTo(x + rad, y)
+    ctx.lineTo(x + w - rad, y)
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad)
+    ctx.lineTo(x + w, y + h - rad)
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h)
+    ctx.lineTo(x + rad, y + h)
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad)
+    ctx.lineTo(x, y + rad)
+    ctx.quadraticCurveTo(x, y, x + rad, y)
+  }
+  ctx.closePath()
+}
+
+export async function qrDataUrl(text: string, ecc: 'L' | 'M' | 'Q' = 'M', width = 480, visual?: QRVisualConfig): Promise<string> {
+  const effectiveEcc = visual?.embedLogo && (ecc === 'L' || ecc === 'M') ? 'Q' : ecc
+  if (!visual || typeof document === 'undefined') {
+    return QRCode.toDataURL(text, { errorCorrectionLevel: effectiveEcc, margin: 4, width, color: { dark: visual?.fgColor ?? '#000000', light: visual?.bgColor ?? '#ffffff' } })
+  }
+
+  const qr = QRCode.create(text, { errorCorrectionLevel: effectiveEcc })
+  const n = qr.modules.size
+  const border = 4
+  const total = n + border * 2
+  const cell = Math.max(4, Math.floor(width / total))
+  const dim = cell * total
+
+  const canvas = document.createElement('canvas')
+  canvas.width = dim
+  canvas.height = dim
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return QRCode.toDataURL(text, { errorCorrectionLevel: effectiveEcc, margin: 4, width })
+
+  const fgRgb = hexToRgb(visual.fgColor)
+  const gradRgb = visual.gradientColor ? hexToRgb(visual.gradientColor) : null
+  const colorAt = (r: number, c: number) => (gradRgb ? lerpColor(fgRgb, gradRgb, (r + c) / Math.max(1, 2 * n)) : visual.fgColor)
+
+  ctx.fillStyle = visual.bgColor
+  ctx.fillRect(0, 0, dim, dim)
+
+  const inFinder = (r: number, c: number) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7)
+
+  const drawEye = (er: number, ec: number) => {
+    const x0 = (ec + border) * cell
+    const y0 = (er + border) * cell
+    const s = 7 * cell
+    const fg = colorAt(er, ec)
+    if (visual.eyeStyle === 'circle') {
+      ctx.fillStyle = fg
+      ctx.beginPath(); ctx.arc(x0 + s / 2, y0 + s / 2, s / 2, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = visual.bgColor
+      ctx.beginPath(); ctx.arc(x0 + s / 2, y0 + s / 2, 2.5 * cell, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = fg
+      ctx.beginPath(); ctx.arc(x0 + s / 2, y0 + s / 2, 1.5 * cell, 0, Math.PI * 2); ctx.fill()
+    } else if (visual.eyeStyle === 'rounded') {
+      ctx.fillStyle = fg
+      roundRectPath(ctx, x0, y0, s, s, cell * 1.9); ctx.fill()
+      ctx.fillStyle = visual.bgColor
+      roundRectPath(ctx, x0 + cell, y0 + cell, 5 * cell, 5 * cell, cell * 1.3); ctx.fill()
+      ctx.fillStyle = fg
+      roundRectPath(ctx, x0 + 2 * cell, y0 + 2 * cell, 3 * cell, 3 * cell, cell * 0.9); ctx.fill()
+    } else {
+      ctx.fillStyle = fg
+      ctx.fillRect(x0, y0, s, s)
+      ctx.fillStyle = visual.bgColor
+      ctx.fillRect(x0 + cell, y0 + cell, 5 * cell, 5 * cell)
+      ctx.fillStyle = fg
+      ctx.fillRect(x0 + 2 * cell, y0 + 2 * cell, 3 * cell, 3 * cell)
+    }
+  }
+
+  drawEye(0, 0)
+  drawEye(0, n - 7)
+  drawEye(n - 7, 0)
+
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (!qr.modules.get(r, c) || inFinder(r, c)) continue
+      ctx.fillStyle = colorAt(r, c)
+      const x = (c + border) * cell
+      const y = (r + border) * cell
+      if (visual.style === 'dots') {
+        const rad = cell * 0.43
+        ctx.beginPath(); ctx.arc(x + cell / 2, y + cell / 2, rad, 0, Math.PI * 2); ctx.fill()
+      } else if (visual.style === 'rounded') {
+        const pad = cell * 0.04
+        roundRectPath(ctx, x + pad, y + pad, cell - pad * 2, cell - pad * 2, cell * 0.34); ctx.fill()
+      } else if (visual.style === 'classy') {
+        roundRectPath(ctx, x, y, cell, cell, cell * 0.45, true); ctx.fill()
+      } else {
+        ctx.fillRect(x, y, cell, cell)
+      }
+    }
+  }
+
+  if (visual.embedLogo) {
+    const badge = Math.round(dim * 0.19)
+    const pad = Math.max(4, Math.round(badge * 0.14))
+    const cx = dim / 2
+    const cy = dim / 2
+
+    ctx.fillStyle = visual.bgColor
+    roundRectPath(ctx, cx - badge / 2 - pad, cy - badge / 2 - pad, badge + pad * 2, badge + pad * 2, (badge + pad * 2) * 0.28)
+    ctx.fill()
+
+    ctx.fillStyle = '#D62839'
+    roundRectPath(ctx, cx - badge / 2, cy - badge / 2, badge, badge, badge * 0.26)
+    ctx.fill()
+
+    const armW = Math.max(4, Math.round(badge * 0.22))
+    const armL = Math.round(badge * 0.6)
+    ctx.fillStyle = '#FFFFFF'
+    roundRectPath(ctx, cx - armW / 2, cy - armL / 2, armW, armL, Math.max(2, armW * 0.2))
+    ctx.fill()
+    roundRectPath(ctx, cx - armL / 2, cy - armW / 2, armL, armW, Math.max(2, armW * 0.2))
+    ctx.fill()
+  }
+
+  return canvas.toDataURL('image/png')
 }

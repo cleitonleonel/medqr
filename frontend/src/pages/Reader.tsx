@@ -126,10 +126,13 @@ export default function Reader() {
   const needPass = progress && progress.have.length === progress.total && progress.mode === 'E'
   return (
     <div className="space-y-5 rise">
-      <div>
-        <h1 className="text-3xl font-bold">Ler QR Code</h1>
-        <p className="mt-1 text-muted-foreground">Aponte a câmera para a carteira médica. A leitura acontece neste aparelho e funciona sem internet.</p>
-        <p className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${online ? 'bg-ok/15 text-ok' : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'}`}>
+      <div className="space-y-2">
+        <span className="inline-flex items-center rounded-full bg-primary-container px-3 py-0.5 text-xs font-semibold text-primary-onContainer">
+          Atendimento rápido · Médicos e Socorristas
+        </span>
+        <h1 className="text-2xl font-bold sm:text-3xl">Ler QR Code</h1>
+        <p className="text-sm text-muted-foreground">Aponte a câmera para a carteira médica do paciente. A leitura acontece localmente e funciona sem internet.</p>
+        <p className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${online ? 'bg-ok/15 text-ok' : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'}`}>
           {online ? <CheckCircle2 className="size-3.5" /> : <WifiOff className="size-3.5" />}{online ? 'Online · leitura continua local' : 'Offline · pronto para ler'}
         </p>
       </div>
@@ -141,15 +144,15 @@ export default function Reader() {
               <button
                 type="button"
                 onClick={() => setCamera(true)}
-                className="group flex min-h-32 flex-col items-center justify-center gap-2 rounded-3xl bg-primary p-5 text-primary-foreground shadow-sm transition-all hover:brightness-105 hover:shadow-md active:scale-[0.99]"
+                className="card-hover group flex min-h-32 flex-col items-center justify-center gap-2 rounded-3xl bg-primary p-5 text-primary-foreground shadow-sm hover:brightness-105 active:scale-[0.99]"
               >
-                <span className="grid size-12 place-items-center rounded-2xl bg-white/15 transition-transform group-hover:scale-105">
+                <span className="grid size-12 place-items-center rounded-2xl bg-white/15 transition-transform duration-200 group-hover:scale-105">
                   <Camera className="size-6" />
                 </span>
                 <span className="font-display text-base font-bold">Usar a câmera</span>
                 <span className="text-xs opacity-85">Aponte para a carteira ou tela</span>
               </button>
-              <label className="group flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-input bg-card p-5 text-center transition-all hover:border-primary hover:bg-surface-low">
+              <label className="card-hover group flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-input bg-card p-5 text-center hover:border-primary hover:bg-surface-low">
                 <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { onFiles(e.target.files); e.target.value = '' }} />
                 <span className="grid size-12 place-items-center rounded-2xl bg-primary-container text-primary-onContainer transition-transform group-hover:scale-105">
                   <ImageUp className="size-6" />

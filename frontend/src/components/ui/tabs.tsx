@@ -27,6 +27,6 @@ export const TabsTrigger = React.forwardRef<React.ElementRef<typeof TabsPrimitiv
 )
 TabsTrigger.displayName = 'TabsTrigger'
 export const TabsContent = React.forwardRef<React.ElementRef<typeof TabsPrimitive.Content>, React.ComponentPropsWithoutRef<typeof TabsPrimitive.Content>>(
-  ({ className, ...p }, ref) => <TabsPrimitive.Content ref={ref} className={cn('mt-5', className)} {...p} />,
+  ({ className, ...p }, ref) => <TabsPrimitive.Content ref={ref} className={cn('tab-enter mt-5', className)} {...p} />,
 )
 TabsContent.displayName = 'TabsContent'

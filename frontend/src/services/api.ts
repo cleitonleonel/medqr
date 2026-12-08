@@ -46,9 +46,14 @@ export function apiError(e: unknown): string {
   return `Erro ${err.response.status}`
 }
 
+export type QRModuleStyle = 'square' | 'rounded' | 'dots' | 'classy'
+export type QREyeStyle = 'square' | 'rounded' | 'circle'
+
 export interface QROptions {
   encrypt: boolean; passphrase?: string; allow_fragments: boolean; ecc: 'L' | 'M' | 'Q'; reader_url?: string
   include_medications?: boolean; include_professionals?: boolean; include_additional_info?: boolean; include_vaccines?: boolean
+  qr_style?: QRModuleStyle; qr_eye_style?: QREyeStyle
+  qr_fg_color?: string; qr_bg_color?: string; qr_gradient_color?: string | null; embed_logo?: boolean
 }
 export interface PublicLink { public_enabled: boolean; public_token: string | null }
 export interface QRResult {

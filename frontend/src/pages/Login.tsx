@@ -35,14 +35,14 @@ export default function Login() {
         <div className="pointer-events-none absolute -bottom-24 -left-24 size-80 rounded-full bg-rose-500/15 blur-3xl" />
         <Logo className="relative z-10 text-white" />
         <div className="relative z-10 max-w-lg space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-teal-200">
-            Identificação Médica de Emergência
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-medium text-teal-200">
+            Para pacientes, médicos e socorristas
           </div>
           <h1 className="text-4xl font-extrabold leading-tight lg:text-5xl">
-            Os dados médicos viajam dentro do QR Code.
+            Cuidado ágil quando cada segundo importa.
           </h1>
-          <p className="text-base text-white/75">
-            Quem socorre escaneia a carteira e lê tipo sanguíneo, alergias, medicamentos e contatos de emergência na hora — mesmo sem internet.
+          <p className="text-base text-white/80">
+            Pacientes carregam sua ficha médica no QR Code da carteira; médicos e socorristas leem tipo sanguíneo, alergias, medicamentos e contatos na hora — mesmo sem internet.
           </p>
           <div className="grid gap-3 pt-2">
             {highlights.map((h) => (
