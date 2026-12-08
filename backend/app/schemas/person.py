@@ -41,6 +41,9 @@ class PersonalData(Strict):
     address: str | None = Field(default=None, max_length=300)
     city: str | None = Field(default=None, max_length=100)
     state: str | None = Field(default=None, max_length=2)
+    health_plan: str | None = Field(default=None, max_length=120)
+    health_plan_card: str | None = Field(default=None, max_length=60)
+    sus_card: str | None = Field(default=None, max_length=25)
     notes: str | None = Field(default=None, max_length=1000)
 
     @field_validator("cpf")
@@ -48,6 +51,15 @@ class PersonalData(Strict):
     def _cpf(cls, v):
         if v is not None and not _valid_cpf(v):
             raise ValueError("CPF inválido")
+        return v
+
+    @field_validator("sus_card")
+    @classmethod
+    def _sus_card(cls, v):
+        if v is not None:
+            digits = "".join(c for c in v if c.isdigit())
+            if len(digits) != 15:
+                raise ValueError("Cartão SUS (CNS) deve conter 15 dígitos")
         return v
 
     @field_validator("birth_date")
@@ -73,6 +85,8 @@ class MedicalData(Strict):
     neurological_conditions: list[str] = Field(default_factory=list, max_length=50)
     cardiovascular_conditions: list[str] = Field(default_factory=list, max_length=50)
     respiratory_conditions: list[str] = Field(default_factory=list, max_length=50)
+    ongoing_treatments: list[str] = Field(default_factory=list, max_length=50)
+    implants: list[str] = Field(default_factory=list, max_length=50)
     surgeries: list[str] = Field(default_factory=list, max_length=50)
     hospitalizations: list[str] = Field(default_factory=list, max_length=50)
     seizures: str | None = Field(default=None, max_length=500)
@@ -163,6 +177,7 @@ class QRRequest(BaseModel):
     include_professionals: bool = True
     include_additional_info: bool = True
     include_vaccines: bool = True
+    include_health_plan: bool = True
     # Personalização visual do QR Code (estilo QRFY / ME-QR)
     qr_style: Literal["square", "rounded", "dots", "classy"] = "square"
     qr_eye_style: Literal["square", "rounded", "circle"] = "square"

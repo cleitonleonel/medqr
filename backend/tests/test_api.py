@@ -125,3 +125,90 @@ def test_photo_upload_and_delete(client, auth, sample):
     assert client.post(f"/api/persons/{pid}/generate-pdf", json={}, headers=auth).status_code == 200
     assert client.delete(f"/api/persons/{pid}/photo", headers=auth).status_code == 204
     assert client.get(f"/api/persons/{pid}/photo", headers=auth).status_code == 404
+
+
+def test_health_plan_sus_and_anamnesis_pdf(client, auth, sample):
+    # Cartão SUS com menos de 15 dígitos deve retornar 422
+    bad = {**sample, "personal": {**sample["personal"], "sus_card": "12345"}}
+    assert client.post("/api/persons", json=bad, headers=auth).status_code == 422
+
+    enriched = {
+        **sample,
+        "personal": {
+            **sample["personal"],
+            "health_plan": "Unimed Nacional",
+            "health_plan_card": "0012.3456.7890-1",
+            "sus_card": "7000 0123 4567 890",
+        },
+        "medical": {
+            **sample["medical"],
+            "ongoing_treatments": ["Quimioterapia", "Fisioterapia"],
+            "implants": ["Marca-passo cardíaco", "Stent coronariano"],
+        },
+    }
+    pid = create(client, auth, enriched)["id"]
+
+    # Payload padrão inclui plano de saúde, SUS, tratamentos em curso e implantes
+    pay = client.get(f"/api/persons/{pid}/export-json?kind=payload", headers=auth).json()
+    assert pay["person"]["health_plan"] == "Unimed Nacional"
+    assert pay["person"]["health_plan_card"] == "0012.3456.7890-1"
+    assert pay["person"]["sus_card"] == "7000 0123 4567 890"
+    assert "Marca-passo cardíaco" in pay["medical"]["implants"]
+    assert "Quimioterapia" in pay["medical"]["ongoing_treatments"]
+
+    # Privacidade granular: include_health_plan=False omite plano/carteirinha/SUS do QR
+    qr_hidden = client.post(
+        f"/api/persons/{pid}/generate-qr",
+        json={"include_health_plan": False},
+        headers=auth,
+    )
+    assert qr_hidden.status_code == 200
+    import base64
+
+    from app.services import qr_service
+
+    png_b64 = qr_hidden.json()["fragments"][0]["png_data_url"].split(",", 1)[1]
+    texts = qr_service.decode_qr_image(base64.b64decode(png_b64))
+    decoded, _ = qr_service.reassemble(texts)
+    assert "health_plan" not in decoded["person"]
+    assert "health_plan_card" not in decoded["person"]
+    assert "sus_card" not in decoded["person"]
+    assert "Marca-passo cardíaco" in decoded["medical"]["implants"]
+
+    # Ficha de anamnese pré-preenchida em PDF A4
+    anam = client.post(f"/api/persons/{pid}/generate-anamnesis-pdf", json={}, headers=auth)
+    assert anam.status_code == 200
+    assert anam.headers["content-type"] == "application/pdf"
+    assert "no-store" in anam.headers.get("cache-control", "")
+    assert anam.content[:5] == b"%PDF-"
+    reader = PdfReader(io.BytesIO(anam.content))
+    txt = "\n".join(pg.extract_text() for pg in reader.pages)
+    assert "ANAMNESE" in txt.upper()
+    assert "Unimed Nacional" in txt
+    assert "7000 0123 4567 890" in txt
+    assert "Marca-passo" in txt
+    assert "Quimioterapia" in txt
+
+    # Sem autenticação => 401
+    assert client.post(f"/api/persons/{pid}/generate-anamnesis-pdf", json={}).status_code == 401
+
+    # Anti-IDOR: outro operador não pode emitir anamnese de cadastro de terceiros => 404
+    client.post("/api/users", json={"username": "op_anam", "password": "senha-operador-99"}, headers=auth)
+    op_tok = client.post(
+        "/api/auth/login", json={"username": "op_anam", "password": "senha-operador-99"}
+    ).json()["access_token"]
+    assert (
+        client.post(
+            f"/api/persons/{pid}/generate-anamnesis-pdf",
+            json={},
+            headers={"Authorization": f"Bearer {op_tok}"},
+        ).status_code
+        == 404
+    )
+
+    # Trilha de auditoria LGPD: evento registrado sem nenhum dado clínico ou documento no detail
+    audits = client.get("/api/audit", params={"action": "person.generate_anamnesis_pdf"}, headers=auth).json()
+    assert audits["total"] == 1
+    detail = audits["items"][0]["detail"] or ""
+    for forbidden in ("Unimed", "7000", "Marca-passo", "Quimioterapia", sample["personal"]["full_name"]):
+        assert forbidden not in detail

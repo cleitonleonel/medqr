@@ -13,7 +13,9 @@
       "properties": {
         "name": { "type": "string" }, "birth_date": { "type": "string", "format": "date" },
         "sex": { "enum": ["F", "M", "O"] }, "blood_type": { "type": "string" },
-        "phone": { "type": "string" }, "city": { "type": "string" }, "state": { "type": "string" }, "notes": { "type": "string" }
+        "phone": { "type": "string" }, "city": { "type": "string" }, "state": { "type": "string" },
+        "health_plan": { "type": "string" }, "health_plan_card": { "type": "string" }, "sus_card": { "type": "string" },
+        "notes": { "type": "string" }
       }
     },
     "medical": {
@@ -22,7 +24,8 @@
         "drug_allergies": { "$ref": "#/$defs/strings" }, "food_allergies": { "$ref": "#/$defs/strings" },
         "drug_intolerances": { "$ref": "#/$defs/strings" }, "chronic_diseases": { "$ref": "#/$defs/strings" },
         "neurological_conditions": { "$ref": "#/$defs/strings" }, "cardiovascular_conditions": { "$ref": "#/$defs/strings" },
-        "respiratory_conditions": { "$ref": "#/$defs/strings" }, "surgeries": { "$ref": "#/$defs/strings" },
+        "respiratory_conditions": { "$ref": "#/$defs/strings" }, "ongoing_treatments": { "$ref": "#/$defs/strings" },
+        "implants": { "$ref": "#/$defs/strings" }, "surgeries": { "$ref": "#/$defs/strings" },
         "hospitalizations": { "$ref": "#/$defs/strings" }, "other_conditions": { "$ref": "#/$defs/strings" },
         "seizures": { "type": "string" },
         "vaccines": { "$ref": "#/$defs/strings" },

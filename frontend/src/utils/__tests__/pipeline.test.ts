@@ -104,9 +104,29 @@ describe('ida e volta no frontend', () => {
     const abNeg = payloadToPersonData({
       version: 1,
       type: 'medical_id',
-      person: { name: 'Ana Teste', blood_type: 'AB-' },
+      person: {
+        name: 'Ana Teste',
+        blood_type: 'AB-',
+        health_plan: 'Unimed',
+        health_plan_card: '0012-3456',
+        sus_card: '7000 0123 4567 890',
+      },
+      medical: {
+        ongoing_treatments: ['Quimioterapia'],
+        implants: ['Marca-passo'],
+      },
     })
     expect(abNeg.medical.blood_type).toBe('AB')
     expect(abNeg.medical.rh_factor).toBe('-')
+    expect(abNeg.personal.health_plan).toBe('Unimed')
+    expect(abNeg.personal.health_plan_card).toBe('0012-3456')
+    expect(abNeg.personal.sus_card).toBe('7000 0123 4567 890')
+    expect(abNeg.medical.ongoing_treatments).toEqual(['Quimioterapia'])
+    expect(abNeg.medical.implants).toEqual(['Marca-passo'])
+    const rebuilt = buildPayload(abNeg, '2026-12-08')
+    expect(rebuilt.person.health_plan).toBe('Unimed')
+    expect(rebuilt.person.sus_card).toBe('7000 0123 4567 890')
+    expect(rebuilt.medical?.implants).toEqual(['Marca-passo'])
+    expect(rebuilt.medical?.ongoing_treatments).toEqual(['Quimioterapia'])
   })
 })

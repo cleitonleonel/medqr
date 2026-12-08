@@ -27,6 +27,7 @@ ECC = {"L": ERROR_CORRECT_L, "M": ERROR_CORRECT_M, "Q": ERROR_CORRECT_Q}
 MEDICAL_KEYS = [
     "drug_allergies", "food_allergies", "drug_intolerances", "chronic_diseases",
     "neurological_conditions", "cardiovascular_conditions", "respiratory_conditions",
+    "ongoing_treatments", "implants",
     "surgeries", "hospitalizations", "seizures", "other_conditions",
     "vaccines", "organ_donor", "advance_directives",
 ]
@@ -71,6 +72,9 @@ def build_payload(
             "phone": p.get("phone"),
             "city": p.get("city"),
             "state": p.get("state"),
+            "health_plan": None if "health_plan" in excluded else p.get("health_plan"),
+            "health_plan_card": None if "health_plan" in excluded else p.get("health_plan_card"),
+            "sus_card": None if "health_plan" in excluded else p.get("sus_card"),
             "notes": None if "additional_info" in excluded else p.get("notes"),
         },
         "medical": medical_dict,

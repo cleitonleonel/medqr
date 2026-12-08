@@ -22,6 +22,21 @@ def check_nginx_headers() -> list[str]:
             issues.append(
                 f"frontend/nginx.conf: bloco '{header}' declara add_header sem preservar headers de segurança/CSP."
             )
+    sec_headers = ROOT / "frontend" / "security_headers.conf"
+    if not sec_headers.exists():
+        issues.append("frontend/security_headers.conf ausente.")
+    else:
+        sec_text = sec_headers.read_text(encoding="utf-8")
+        for required in (
+            "Strict-Transport-Security",
+            "Content-Security-Policy",
+            "X-Content-Type-Options",
+            "X-Frame-Options",
+            "Referrer-Policy",
+            "Permissions-Policy",
+        ):
+            if required not in sec_text:
+                issues.append(f"frontend/security_headers.conf: header '{required}' ausente.")
     return issues
 
 

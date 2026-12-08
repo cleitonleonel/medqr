@@ -1,4 +1,4 @@
-import { Droplet, HeartPulse, Phone, Pill, ShieldAlert, ShieldCheck, ShieldQuestion, Stethoscope, UserRound } from 'lucide-react'
+import { CreditCard, Droplet, HeartPulse, Phone, Pill, ShieldAlert, ShieldCheck, ShieldQuestion, Stethoscope, UserRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
@@ -69,6 +69,31 @@ export function MedicalView({ payload, signatureStatus }: { payload: MedicalPayl
           </div>
         )}
       </div>
+
+      {(p.health_plan || p.health_plan_card || p.sus_card) && (
+        <Section icon={<CreditCard />} title="Plano de saúde e SUS">
+          <dl className="space-y-2 text-sm">
+            {p.health_plan && (
+              <div className="grid gap-1 sm:grid-cols-[13rem_1fr]">
+                <dt className="text-muted-foreground">Plano / Convênio</dt>
+                <dd className="font-medium">{p.health_plan}</dd>
+              </div>
+            )}
+            {p.health_plan_card && (
+              <div className="grid gap-1 sm:grid-cols-[13rem_1fr]">
+                <dt className="text-muted-foreground">Nº da carteirinha</dt>
+                <dd className="font-mono">{p.health_plan_card}</dd>
+              </div>
+            )}
+            {p.sus_card && (
+              <div className="grid gap-1 sm:grid-cols-[13rem_1fr]">
+                <dt className="text-muted-foreground">Cartão SUS (CNS)</dt>
+                <dd className="font-mono">{p.sus_card}</dd>
+              </div>
+            )}
+          </dl>
+        </Section>
+      )}
 
       {payload.emergency_contacts?.length ? (
         <Section icon={<Phone />} title="Contatos de emergência">

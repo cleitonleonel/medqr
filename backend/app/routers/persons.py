@@ -192,6 +192,8 @@ def _exclude_sections(req: QRRequest) -> set[str]:
         out.add("additional_info")
     if not req.include_vaccines:
         out.add("vaccines")
+    if not req.include_health_plan:
+        out.add("health_plan")
     return out
 
 
@@ -256,6 +258,27 @@ def generate_pdf(
     db.commit()
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="carteira-medica-{p.id}.pdf"', "Cache-Control": "no-store"})
+
+
+@router.post("/{pid}/generate-anamnesis-pdf")
+def generate_anamnesis_pdf(
+    pid: int, req: QRRequest, request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    p = _get(db, pid, user)
+    s = _qrset(p, req)
+    photo = _photo_file(p)
+    pdf = pdf_service.render_anamnesis_pdf(
+        p.data, card_data.card_view(p.data), photo.read_bytes() if photo else None, s.pngs, s.encrypted
+    )
+    p.card_count += 1
+    p.qr_count += len(s.pngs)
+    record_audit(
+        db, "person.generate_anamnesis_pdf", "person", user=user, target_id=p.id, request=request,
+        detail=f"fragments={len(s.pngs)} encrypted={s.encrypted}",
+    )
+    db.commit()
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="ficha-anamnese-{p.id}.pdf"', "Cache-Control": "no-store"})
 
 
 @router.post("/{pid}/generate-png")

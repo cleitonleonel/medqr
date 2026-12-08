@@ -47,10 +47,15 @@ describe('MedicalView (Carteira & Leitor Offline)', () => {
         blood_type: 'O-',
         city: 'Vitória',
         state: 'ES',
+        health_plan: 'Unimed Nacional',
+        health_plan_card: '0012.3456.7890-1',
+        sus_card: '7000 0123 4567 890',
       },
       medical: {
         drug_allergies: ['Dipirona', 'Penicilina'],
         chronic_diseases: ['Asma'],
+        ongoing_treatments: ['Quimioterapia'],
+        implants: ['Marca-passo cardíaco'],
         vaccines: ['Tétano 2025'],
         organ_donor: 'sim',
         advance_directives: 'Sem restrições.',
@@ -63,9 +68,14 @@ describe('MedicalView (Carteira & Leitor Offline)', () => {
     render(<MedicalView payload={payload} />)
     expect(screen.getByText('Maria Clara Souza')).toBeInTheDocument()
     expect(screen.getByText('O-')).toBeInTheDocument()
+    expect(screen.getByText('Unimed Nacional')).toBeInTheDocument()
+    expect(screen.getByText('0012.3456.7890-1')).toBeInTheDocument()
+    expect(screen.getByText('7000 0123 4567 890')).toBeInTheDocument()
     expect(screen.getByText(/Dipirona/)).toBeInTheDocument()
     expect(screen.getByText(/Penicilina/)).toBeInTheDocument()
     expect(screen.getByText('Asma')).toBeInTheDocument()
+    expect(screen.getByText('Quimioterapia')).toBeInTheDocument()
+    expect(screen.getByText('Marca-passo cardíaco')).toBeInTheDocument()
     expect(screen.getByText('Tétano 2025')).toBeInTheDocument()
     expect(screen.getByText(/Sim, doador de órgãos/i)).toBeInTheDocument()
     expect(screen.getByText('Sem restrições.')).toBeInTheDocument()

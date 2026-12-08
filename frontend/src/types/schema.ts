@@ -16,13 +16,18 @@ export const personSchema = z.object({
     birth_date: z.string().optional().refine((v) => !v || (/^\d{4}-\d{2}-\d{2}$/.test(v) && v <= new Date().toISOString().slice(0, 10) && v >= '1900-01-01'), 'Data de nascimento inválida'),
     cpf: z.string().max(14).optional().refine((v) => !v || validCpf(v), 'CPF inválido'),
     sex: z.enum(['F', 'M', 'O', '']).optional(),
-    phone: text(30), address: text(300), city: text(100), state: z.string().max(2, 'Use a sigla (UF)').optional(), notes: text(1000),
+    phone: text(30), address: text(300), city: text(100), state: z.string().max(2, 'Use a sigla (UF)').optional(),
+    health_plan: text(120),
+    health_plan_card: text(60),
+    sus_card: z.string().max(25).optional().refine((v) => !v || v.replace(/\D/g, '').length === 15, 'Cartão SUS (CNS) deve conter 15 dígitos'),
+    notes: text(1000),
   }),
   medical: z.object({
     blood_type: z.enum(['A', 'B', 'AB', 'O', '']).optional(),
     rh_factor: z.enum(['+', '-', '']).optional(),
     drug_allergies: list, food_allergies: list, drug_intolerances: list, chronic_diseases: list,
     neurological_conditions: list, cardiovascular_conditions: list, respiratory_conditions: list,
+    ongoing_treatments: list.default([]), implants: list.default([]),
     surgeries: list, hospitalizations: list, other_conditions: list, seizures: text(500),
     vaccines: list.default([]),
     organ_donor: z.enum(['sim', 'nao', 'nao_informado', '']).optional(),
@@ -44,10 +49,14 @@ export const personSchema = z.object({
 })
 
 export const emptyPerson: PersonData = {
-  personal: { full_name: '', birth_date: '', cpf: '', sex: '', phone: '', address: '', city: '', state: '', notes: '' },
+  personal: {
+    full_name: '', birth_date: '', cpf: '', sex: '', phone: '', address: '', city: '', state: '',
+    health_plan: '', health_plan_card: '', sus_card: '', notes: '',
+  },
   medical: {
     blood_type: '', rh_factor: '', drug_allergies: [], food_allergies: [], drug_intolerances: [], chronic_diseases: [],
-    neurological_conditions: [], cardiovascular_conditions: [], respiratory_conditions: [], surgeries: [], hospitalizations: [],
+    neurological_conditions: [], cardiovascular_conditions: [], respiratory_conditions: [],
+    ongoing_treatments: [], implants: [], surgeries: [], hospitalizations: [],
     seizures: '', other_conditions: [], vaccines: [], organ_donor: '', advance_directives: '',
   },
   medications: [], emergency_contacts: [], professionals: [], additional_info: '',

@@ -19,7 +19,7 @@ import type { PersonOut } from '@/types/medical'
 import { buildPayload } from '@/utils/medicalPayload'
 import { DEFAULT_MAX_CHARS, DEFAULT_QR_VISUAL, LOGO_MAX_CHARS, QR_PRESETS, type QREyeStyle, type QRModuleStyle, type QRVisualConfig } from '@/utils/qrEncoder'
 
-type Action = 'qr' | 'pdf' | 'png' | 'print' | 'lockscreen' | 'sticker'
+type Action = 'qr' | 'pdf' | 'anamnesis' | 'png' | 'print' | 'lockscreen' | 'sticker'
 
 export default function PersonDetail() {
   const { id } = useParams()
@@ -33,6 +33,7 @@ export default function PersonDetail() {
   const [incMeds, setIncMeds] = useState(true)
   const [incPros, setIncPros] = useState(true)
   const [incVaccines, setIncVaccines] = useState(true)
+  const [incHealthPlan, setIncHealthPlan] = useState(true)
   const [incExtra, setIncExtra] = useState(true)
   const [pass, setPass] = useState('')
   const [ecc, setEcc] = useState<QROptions['ecc']>('M')
@@ -69,6 +70,7 @@ export default function PersonDetail() {
       include_medications: incMeds,
       include_professionals: incPros,
       include_vaccines: incVaccines,
+      include_health_plan: incHealthPlan,
       include_additional_info: incExtra,
       qr_style: visual.style,
       qr_eye_style: visual.eyeStyle,
@@ -86,6 +88,9 @@ export default function PersonDetail() {
       } else if (action === 'sticker') {
         saveBlob(await Api.generateSticker(p.id, o), `adesivo-medqr-${p.id}.png`)
         toast.success('Adesivo PNG gerado')
+      } else if (action === 'anamnesis') {
+        saveBlob(await Api.generateAnamnesisPdf(p.id, o), `ficha-anamnese-${p.id}.pdf`)
+        toast.success('Ficha de anamnese PDF gerada')
       } else {
         const blob = await (action === 'png' ? Api.generatePng(p.id, o) : Api.generatePdf(p.id, o))
         if (action === 'print') printBlob(blob)
@@ -189,6 +194,7 @@ export default function PersonDetail() {
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   <Button disabled={busy !== null} onClick={() => run('qr')}>{busy === 'qr' ? <Loader2 className="animate-spin" /> : <QrCode />}Gerar QR Code</Button>
                   <Button variant="tonal" disabled={busy !== null} onClick={() => run('pdf')}>{busy === 'pdf' ? <Loader2 className="animate-spin" /> : <FileDown />}Carteira PDF</Button>
+                  <Button variant="tonal" disabled={busy !== null} onClick={() => run('anamnesis')}>{busy === 'anamnesis' ? <Loader2 className="animate-spin" /> : <FileText />}Anamnese PDF</Button>
                   <Button variant="tonal" disabled={busy !== null} onClick={() => run('png')}>{busy === 'png' ? <Loader2 className="animate-spin" /> : <FileImage />}Carteira PNG</Button>
                   <Btn a="lockscreen" icon={<Smartphone />}>Tela de bloqueio</Btn>
                   <Btn a="sticker" icon={<Sticker />}>Adesivo PNG</Btn>
@@ -243,6 +249,7 @@ export default function PersonDetail() {
                             ['Medicamentos', incMeds, setIncMeds],
                             ['Profissionais', incPros, setIncPros],
                             ['Vacinas', incVaccines, setIncVaccines],
+                            ['Plano de saúde / SUS', incHealthPlan, setIncHealthPlan],
                             ['Observações / adicionais', incExtra, setIncExtra],
                           ].map(([label, val, setter]) => (
                             <label key={label as string} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">

@@ -303,6 +303,39 @@ export default function Demo() {
                       onChange={(list) => setData((d) => ({ ...d, medical: { ...d.medical, chronic_diseases: list } }))}
                     />
                   </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label>Tratamentos em curso</Label>
+                    <TagInput
+                      value={data.medical.ongoing_treatments ?? []}
+                      onChange={(list) => setData((d) => ({ ...d, medical: { ...d.medical, ongoing_treatments: list } }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label>Implantes, próteses e dispositivos</Label>
+                    <TagInput
+                      value={data.medical.implants ?? []}
+                      onChange={(list) => setData((d) => ({ ...d, medical: { ...d.medical, implants: list } }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="demo-health-plan">Plano de saúde / Convênio</Label>
+                    <Input
+                      id="demo-health-plan"
+                      placeholder="Ex.: Unimed, Bradesco Saúde"
+                      value={data.personal.health_plan ?? ''}
+                      onChange={(e) => setData((d) => ({ ...d, personal: { ...d.personal, health_plan: e.target.value } }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="demo-sus-card">Cartão SUS (CNS)</Label>
+                    <Input
+                      id="demo-sus-card"
+                      inputMode="numeric"
+                      placeholder="15 dígitos (opcional)"
+                      value={data.personal.sus_card ?? ''}
+                      onChange={(e) => setData((d) => ({ ...d, personal: { ...d.personal, sus_card: e.target.value } }))}
+                    />
+                  </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="demo-ec-name">Contato de emergência</Label>
                     <Input

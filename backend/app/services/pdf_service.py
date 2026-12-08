@@ -236,17 +236,26 @@ def render_pdf(data: dict, v: CardView, photo: bytes | None, qr_pngs: list[bytes
     s.kv("Sexo", {"F": "Feminino", "M": "Masculino", "O": "Outro"}.get(p.get("sex") or ""))
     s.kv("CPF", p.get("cpf")); s.kv("Telefone", p.get("phone"))
     s.kv("Endereço", ", ".join(x for x in (p.get("address"), p.get("city"), p.get("state")) if x))
+    plan_txt = " · ".join(x for x in (p.get("health_plan"), f"Carteirinha {p['health_plan_card']}" if p.get("health_plan_card") else None) if x)
+    s.kv("Plano de saúde", plan_txt)
+    s.kv("Cartão SUS (CNS)", p.get("sus_card"))
     s.kv("Observações", p.get("notes"))
     s.title("Informações médicas")
     s.kv("Tipo sanguíneo", v.blood if v.blood != "—" else None)
+    donor_map = {"sim": "Sim, doador de órgãos", "nao": "Não doador", "nao_informado": "Não informado"}
+    s.kv("Doador de órgãos", donor_map.get(med.get("organ_donor") or ""))
     s.items("Alergias medicamentosas", med.get("drug_allergies"), RED)
     s.items("Alergias alimentares", med.get("food_allergies"), RED)
     s.items("Intolerâncias", med.get("drug_intolerances"), RED)
+    s.items("Implantes / próteses", med.get("implants"), RED)
+    s.items("Tratamentos em curso", med.get("ongoing_treatments"), RED)
     for label, key in (("Doenças crônicas", "chronic_diseases"), ("Neurológicas", "neurological_conditions"),
                        ("Cardiovasculares", "cardiovascular_conditions"), ("Respiratórias", "respiratory_conditions"),
-                       ("Cirurgias", "surgeries"), ("Internações", "hospitalizations"), ("Outras condições", "other_conditions")):
+                       ("Cirurgias prévias", "surgeries"), ("Internações", "hospitalizations"),
+                       ("Vacinas", "vaccines"), ("Outras condições", "other_conditions")):
         s.items(label, med.get(key))
     s.kv("Convulsões", med.get("seizures"))
+    s.kv("Diretivas antecipadas", med.get("advance_directives"))
     if data.get("medications"):
         s.title("Medicamentos em uso")
         for md in data["medications"]:
@@ -263,5 +272,148 @@ def render_pdf(data: dict, v: CardView, photo: bytes | None, qr_pngs: list[bytes
     if data.get("additional_info"):
         s.title("Informações adicionais")
         s.kv("Importante", data["additional_info"])
+    c.save()
+    return buf.getvalue()
+
+
+def render_anamnesis_pdf(data: dict, v: CardView, photo: bytes | None, qr_pngs: list[bytes], encrypted: bool) -> bytes:
+    """Ficha de anamnese pré-consulta e pré-exame (A4) pré-preenchida para entrega em clínicas/hospitais."""
+    reg, bold = fonts()
+    buf = io.BytesIO()
+    c = Canvas(buf, pagesize=(PAGE_W, PAGE_H))
+    c.setTitle(f"Ficha de Anamnese — {v.name}")
+    c.setAuthor("MedQR")
+
+    s = Sheet(c, v)
+    # Cabeçalho clínico
+    c.setFillColor(NAVY)
+    c.rect(0, PAGE_H - 32 * mm, PAGE_W, 32 * mm, stroke=0, fill=1)
+    c.setFillColor(white)
+    c.setFont(bold, 15)
+    c.drawString(s.M, PAGE_H - 13 * mm, "FICHA DE ANAMNESE PRÉ-CONSULTA / EXAMES")
+    c.setFont(reg, 9.5)
+    nm_lines = simpleSplit(f"Paciente: {v.name}", reg, 9.5, PAGE_W - 2 * s.M - 30 * mm)[:1]
+    c.drawString(s.M, PAGE_H - 20 * mm, nm_lines[0] if nm_lines else f"Paciente: {v.name}")
+    c.setFont(reg, 8)
+    sub = f"Nasc.: {v.birth}" + (f" ({v.age} anos)" if v.age is not None else "") + f" · Tipo sanguíneo: {v.blood}"
+    c.drawString(s.M, PAGE_H - 26.5 * mm, sub)
+    c.setFillColor(RED)
+    c.roundRect(PAGE_W - s.M - 24 * mm, PAGE_H - 24 * mm, 24 * mm, 15 * mm, 2 * mm, stroke=0, fill=1)
+    c.setFillColor(white)
+    c.setFont(bold, 18)
+    c.drawCentredString(PAGE_W - s.M - 12 * mm, PAGE_H - 19 * mm, v.blood)
+    s.y = PAGE_H - 32 * mm - 7 * mm
+
+    p, med = data["personal"], data.get("medical") or {}
+
+    # Topo: Identificação + QR Code compacto à direita
+    qr_side = 36 * mm
+    if qr_pngs:
+        c.drawImage(ImageReader(io.BytesIO(qr_pngs[0])), PAGE_W - s.M - qr_side, s.y - qr_side, qr_side, qr_side)
+        c.setFillColor(GREY)
+        c.setFont(reg, 6.5)
+        qr_caption = "QR MedQR (criptografado)" if encrypted else "QR MedQR (leitura offline)"
+        c.drawCentredString(PAGE_W - s.M - qr_side / 2, s.y - qr_side - 3.5 * mm, qr_caption)
+
+    # Identificação resumida ao lado do QR
+    id_w = PAGE_W - 2 * s.M - (qr_side + 8 * mm if qr_pngs else 0)
+    id_y = s.y - 2 * mm
+    id_lines = [
+        ("Nome completo", v.name),
+        ("CPF", p.get("cpf") or "Não informado"),
+        ("Plano de saúde", " · ".join(x for x in (p.get("health_plan"), f"Carteirinha {p['health_plan_card']}" if p.get("health_plan_card") else None) if x) or "Não informado"),
+        ("Cartão SUS (CNS)", p.get("sus_card") or "Não informado"),
+        ("Telefone", p.get("phone") or "Não informado"),
+        ("Endereço", ", ".join(x for x in (p.get("address"), p.get("city"), p.get("state")) if x) or "Não informado"),
+    ]
+    for lbl, val in id_lines:
+        c.setFillColor(GREY); c.setFont(bold, 8); c.drawString(s.M, id_y, f"{lbl}:")
+        id_y = _text_lines(c, val, s.M + 30 * mm, id_y, id_w - 30 * mm, reg, 8.5, 4.1 * mm, 2) - 0.6 * mm
+    s.y = min(id_y, s.y - qr_side - 7 * mm) - 2 * mm
+
+    # Bloco destacado de alertas críticos para exames (contraste, ressonância, anestesia)
+    critical_items: list[tuple[str, str]] = []
+    if med.get("drug_allergies"):
+        critical_items.append(("Alergias medicamentosas", "; ".join(med["drug_allergies"])))
+    if med.get("food_allergies"):
+        critical_items.append(("Alergias alimentares", "; ".join(med["food_allergies"])))
+    if med.get("drug_intolerances"):
+        critical_items.append(("Intolerâncias", "; ".join(med["drug_intolerances"])))
+    if med.get("implants"):
+        critical_items.append(("Implantes / próteses / dispositivos", "; ".join(med["implants"])))
+    if med.get("ongoing_treatments"):
+        critical_items.append(("Tratamentos em curso", "; ".join(med["ongoing_treatments"])))
+    if med.get("seizures"):
+        critical_items.append(("Convulsões", str(med["seizures"])))
+
+    s.title("Alertas críticos para exames, contraste e procedimentos")
+    if critical_items:
+        for lbl, val in critical_items:
+            s.kv(lbl, val, RED)
+    else:
+        s.kv("Alertas registrados", "Nenhuma alergia, implante metálico ou tratamento em curso informado.")
+
+    # Histórico clínico e cirúrgico
+    s.title("Histórico clínico, cirúrgico e vacinal")
+    donor_map = {"sim": "Sim, doador de órgãos", "nao": "Não doador", "nao_informado": "Não informado"}
+    s.kv("Doador de órgãos", donor_map.get(med.get("organ_donor") or ""))
+    has_history = False
+    for label, key in (
+        ("Doenças crônicas", "chronic_diseases"),
+        ("Condições neurológicas", "neurological_conditions"),
+        ("Condições cardiovasculares", "cardiovascular_conditions"),
+        ("Condições respiratórias", "respiratory_conditions"),
+        ("Cirurgias prévias", "surgeries"),
+        ("Internações anteriores", "hospitalizations"),
+        ("Vacinas registradas", "vaccines"),
+        ("Outras condições", "other_conditions"),
+    ):
+        if med.get(key):
+            has_history = True
+            s.items(label, med.get(key))
+    s.kv("Diretivas antecipadas", med.get("advance_directives"))
+    if not has_history and not med.get("advance_directives"):
+        s.kv("Histórico", "Nenhuma condição crônica, cirurgia ou internação informada.")
+
+    # Medicamentos em uso contínuo
+    s.title("Medicamentos em uso contínuo")
+    if data.get("medications"):
+        for md in data["medications"]:
+            extra = " · ".join(x for x in (md.get("dosage"), md.get("presentation"), md.get("posology"), md.get("time")) if x)
+            s.kv(md["name"], (extra or "Uso contínuo") + (f" — {md['notes']}" if md.get("notes") else ""))
+    else:
+        s.kv("Medicamentos", "Nenhum medicamento de uso contínuo informado.")
+
+    # Contatos e profissionais
+    if data.get("emergency_contacts"):
+        s.title("Contatos de emergência")
+        for ct in v.contacts:
+            s.kv(ct[0], ct[1], RED)
+
+    if data.get("professionals"):
+        s.title("Médicos e profissionais de acompanhamento")
+        for pr in data["professionals"]:
+            s.kv(pr["name"], " · ".join(x for x in (pr.get("specialty"), pr.get("institution"), pr.get("phone")) if x))
+
+    if data.get("additional_info") or p.get("notes"):
+        s.title("Observações adicionais")
+        s.kv("Observações pessoais", p.get("notes"))
+        s.kv("Informações extras", data.get("additional_info"))
+
+    # Quadro de conferência para o dia do exame/consulta
+    s.ensure(34 * mm)
+    s.y -= 4 * mm
+    box_h = 26 * mm
+    c.setStrokeColor(GREY)
+    c.setLineWidth(0.5)
+    c.roundRect(s.M, s.y - box_h, PAGE_W - 2 * s.M, box_h, 2 * mm, stroke=1, fill=0)
+    c.setFillColor(NAVY)
+    c.setFont(bold, 8.5)
+    c.drawString(s.M + 4 * mm, s.y - 5.5 * mm, "Conferência no dia da consulta / exame (preenchimento manual)")
+    c.setFillColor(GREY)
+    c.setFont(reg, 8)
+    c.drawString(s.M + 4 * mm, s.y - 11.5 * mm, "Jejum: ( ) Sim  ( ) Não   ·   Uso de contraste autorizado: ( ) Sim  ( ) Não   ·   Gestante: ( ) Sim  ( ) Não  ( ) N/A")
+    c.drawString(s.M + 4 * mm, s.y - 21 * mm, "Data: ____/____/________       Assinatura do paciente ou responsável: ________________________________________")
+
     c.save()
     return buf.getvalue()

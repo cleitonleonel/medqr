@@ -6,7 +6,8 @@ export const PAYLOAD_VERSION = 1
 export const PAYLOAD_TYPE = 'medical_id'
 const MEDICAL_KEYS = [
   'drug_allergies', 'food_allergies', 'drug_intolerances', 'chronic_diseases', 'neurological_conditions',
-  'cardiovascular_conditions', 'respiratory_conditions', 'surgeries', 'hospitalizations', 'seizures', 'other_conditions',
+  'cardiovascular_conditions', 'respiratory_conditions', 'ongoing_treatments', 'implants',
+  'surgeries', 'hospitalizations', 'seizures', 'other_conditions',
   'vaccines', 'organ_donor', 'advance_directives',
 ] as const
 
@@ -45,7 +46,9 @@ export function buildPayload(d: PersonData, issuedAt?: string): MedicalPayload {
     issued_at: issuedAt ?? new Date().toISOString().slice(0, 10),
     person: {
       name: p.full_name.trim(), birth_date: str(p.birth_date), sex: str(p.sex), blood_type: `${m.blood_type ?? ''}${m.rh_factor ?? ''}`,
-      phone: str(p.phone), city: str(p.city), state: str(p.state), notes: str(p.notes),
+      phone: str(p.phone), city: str(p.city), state: str(p.state),
+      health_plan: str(p.health_plan), health_plan_card: str(p.health_plan_card), sus_card: str(p.sus_card),
+      notes: str(p.notes),
     },
     medical,
     medications: d.medications,
@@ -88,6 +91,9 @@ export function payloadToPersonData(p: MedicalPayload): PersonData {
       phone: p.person.phone ?? '',
       city: p.person.city ?? '',
       state: p.person.state ?? '',
+      health_plan: p.person.health_plan ?? '',
+      health_plan_card: p.person.health_plan_card ?? '',
+      sus_card: p.person.sus_card ?? '',
       notes: p.person.notes ?? '',
     },
     medical: {
@@ -101,6 +107,8 @@ export function payloadToPersonData(p: MedicalPayload): PersonData {
       neurological_conditions: asList(m.neurological_conditions),
       cardiovascular_conditions: asList(m.cardiovascular_conditions),
       respiratory_conditions: asList(m.respiratory_conditions),
+      ongoing_treatments: asList(m.ongoing_treatments),
+      implants: asList(m.implants),
       surgeries: asList(m.surgeries),
       hospitalizations: asList(m.hospitalizations),
       seizures: asText(m.seizures),

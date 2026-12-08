@@ -175,6 +175,11 @@ export async function renderCardPngDataUrl(data: PersonData, qrDataUrl: string):
   // Condições + Contato de emergência lado a lado
   const conditions = [
     ...(data.medical.chronic_diseases ?? []),
+    ...(data.medical.neurological_conditions ?? []),
+    ...(data.medical.cardiovascular_conditions ?? []),
+    ...(data.medical.respiratory_conditions ?? []),
+    ...(data.medical.ongoing_treatments ?? []),
+    ...(data.medical.implants ?? []),
     ...(data.medical.other_conditions ?? []),
   ].filter(Boolean)
   const colW = (cardW - 88) / 2

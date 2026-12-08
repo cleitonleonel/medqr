@@ -15,7 +15,15 @@ const clamp = (n: number): CSSProperties => ({ display: '-webkit-box', WebkitLin
 export function cardSummary(d: PersonData) {
   const m = d.medical
   const alerts = [...m.drug_allergies, ...m.food_allergies.map((a) => `${a} (alim.)`), ...m.drug_intolerances.map((a) => `${a} (intol.)`)]
-  const conditions = [...m.chronic_diseases, ...m.neurological_conditions, ...m.cardiovascular_conditions, ...m.respiratory_conditions, ...m.other_conditions]
+  const conditions = [
+    ...m.chronic_diseases,
+    ...m.neurological_conditions,
+    ...m.cardiovascular_conditions,
+    ...m.respiratory_conditions,
+    ...(m.ongoing_treatments ?? []),
+    ...(m.implants ?? []),
+    ...m.other_conditions,
+  ]
   if (m.seizures) conditions.push('Convulsões')
   const blood = `${m.blood_type ?? ''}${m.rh_factor ?? ''}`
   return {

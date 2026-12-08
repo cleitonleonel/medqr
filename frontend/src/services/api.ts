@@ -52,7 +52,7 @@ export type QREyeStyle = 'square' | 'rounded' | 'circle'
 
 export interface QROptions {
   encrypt: boolean; passphrase?: string; allow_fragments: boolean; ecc: 'L' | 'M' | 'Q'; reader_url?: string
-  include_medications?: boolean; include_professionals?: boolean; include_additional_info?: boolean; include_vaccines?: boolean
+  include_medications?: boolean; include_professionals?: boolean; include_additional_info?: boolean; include_vaccines?: boolean; include_health_plan?: boolean
   qr_style?: QRModuleStyle; qr_eye_style?: QREyeStyle
   qr_fg_color?: string; qr_bg_color?: string; qr_gradient_color?: string | null; embed_logo?: boolean
 }
@@ -99,6 +99,7 @@ export const Api = {
   photoBlob: (id: number) => http.get<Blob>(`/persons/${id}/photo`, { responseType: 'blob' }).then((r) => r.data),
   generateQr: (id: number, o: QROptions) => http.post<QRResult>(`/persons/${id}/generate-qr`, o).then((r) => r.data),
   generatePdf: (id: number, o: QROptions) => blobPost(`/persons/${id}/generate-pdf`, o),
+  generateAnamnesisPdf: (id: number, o: QROptions) => blobPost(`/persons/${id}/generate-anamnesis-pdf`, o),
   generatePng: (id: number, o: QROptions) => blobPost(`/persons/${id}/generate-png`, o),
   generateLockscreen: (id: number, o: QROptions) => blobPost(`/persons/${id}/generate-lockscreen`, o),
   generateSticker: (id: number, o: QROptions) => blobPost(`/persons/${id}/generate-sticker`, o),

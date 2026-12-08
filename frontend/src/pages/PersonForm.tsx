@@ -143,9 +143,12 @@ export default function PersonForm() {
                 <Field label="Endereço" className="sm:col-span-2"><Input {...register('personal.address')} /></Field>
                 <Field label="Cidade"><Input {...register('personal.city')} /></Field>
                 <Field label="Estado (UF)" error={e.personal?.state?.message}><Input maxLength={2} className="uppercase" {...register('personal.state')} /></Field>
+                <Field label="Plano de saúde / Convênio (opcional)" error={e.personal?.health_plan?.message}><Input placeholder="Ex.: Unimed, Bradesco Saúde, Amil" {...register('personal.health_plan')} /></Field>
+                <Field label="Nº da carteirinha do plano (opcional)" error={e.personal?.health_plan_card?.message}><Input placeholder="Número do convênio" {...register('personal.health_plan_card')} /></Field>
+                <Field label="Cartão SUS / CNS (opcional)" error={e.personal?.sus_card?.message} className="sm:col-span-2"><Input inputMode="numeric" placeholder="000 0000 0000 0000 (15 dígitos)" {...register('personal.sus_card')} /></Field>
                 <Field label="Observações" className="sm:col-span-2"><Textarea {...register('personal.notes')} /></Field>
               </div>
-              <p className="text-xs text-muted-foreground">CPF e endereço ficam apenas no cadastro e na ficha impressa; não são gravados no QR Code.</p>
+              <p className="text-xs text-muted-foreground">CPF e endereço ficam apenas no cadastro e na ficha impressa; não são gravados no QR Code. Plano de saúde e SUS podem ser ocultados do QR nas opções avançadas de emissão.</p>
             </Card>
           </TabsContent>
 

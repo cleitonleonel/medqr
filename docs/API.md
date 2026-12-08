@@ -59,6 +59,7 @@ Todas as rotas da API são servidas sob o prefixo `/api` (via proxy Nginx em pro
 | `DELETE` | `/api/persons/{pid}/photo` | Dono ou `admin` | Remove a foto de identificação. |
 | `POST` | `/api/persons/{pid}/generate-qr` | Dono ou `admin` | Gera o(s) QR Code(s) `MQ1` (aceita `encrypt`, `passphrase`, `ecc`, `allow_fragments`, `reader_url` e flags de privacidade granular). |
 | `POST` | `/api/persons/{pid}/generate-pdf` | Dono ou `admin` | Gera carteira CR80 frente e verso em **PDF** pronta para impressão. |
+| `POST` | `/api/persons/{pid}/generate-anamnesis-pdf` | Dono ou `admin` | Gera **Ficha de Anamnese pré-consulta/exames** em PDF A4 (com alertas críticos de alergias, implantes, tratamentos em curso, plano/SUS e área de assinatura). |
 | `POST` | `/api/persons/{pid}/generate-png` | Dono ou `admin` | Gera carteira CR80 frente e verso em **PNG** de alta resolução. |
 | `POST` | `/api/persons/{pid}/generate-lockscreen` | Dono ou `admin` | Gera imagem **9:16** para tela de bloqueio do celular. |
 | `POST` | `/api/persons/{pid}/generate-sticker` | Dono ou `admin` | Gera **adesivo PNG** compacto com QR Code e tipo sanguíneo. |

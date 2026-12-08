@@ -8,7 +8,7 @@ Dados médicos são **dados pessoais sensíveis** sob a LGPD (Lei nº 13.709/201
 
 - **CPF, endereço residencial e foto nunca entram no QR Code** nem no perfil público híbrido (`/p/{token}`).
 - Campos vazios são removidos antes da serialização (`medical_id` v1).
-- **Privacidade granular:** na emissão da carteira, o operador pode escolher incluir ou omitir seções opcionais (`medicamentos`, `profissionais`, `vacinas`, `informações adicionais`), mantendo sempre os dados vitais de emergência (nome, tipo sanguíneo, alergias, condições e contatos).
+- **Privacidade granular:** na emissão da carteira, o operador pode escolher incluir ou omitir seções opcionais (`medicamentos`, `profissionais`, `vacinas`, `plano de saúde / SUS`, `informações adicionais`), mantendo sempre os dados vitais de emergência (nome, tipo sanguíneo, alergias, condições, implantes, tratamentos em curso e contatos).
 - **Aviso explícito de exposição:** ao gerar QR sem criptografia (recomendado para emergências onde o socorrista não sabe a senha), a interface exibe alerta claro de privacidade.
 
 ---
@@ -50,7 +50,7 @@ A tabela `audit_logs` registra **apenas**:
 | **GZIP Bomb** | Limite estrito de bytes na descompressão tanto no Python quanto no TypeScript (`pako`). |
 | **Image Bomb** | `Image.MAX_IMAGE_PIXELS = 25_000_000`, validação de tamanho (5 MB) e assinatura mágica no upload de foto e leitura de QR. |
 | **Path Traversal** | Nomes de arquivo gerados a partir do ID numérico validado e resolução confinada ao `UPLOAD_DIR`. |
-| **XSS / Clickjacking / Sniffing** | Headers no Nginx (`frontend/security_headers.conf`): `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`. |
+| **XSS / Clickjacking / Sniffing / HSTS** | Headers no Nginx (`frontend/security_headers.conf`): `Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`. |
 | **Cache de Dados Médicos** | Service Worker cacheia somente o app shell; respostas `/api/*` nunca são cacheadas. |
 | **Integridade Referencial** | `PRAGMA foreign_keys=ON` no SQLite espelhando `ON DELETE CASCADE` do PostgreSQL 16. |
 

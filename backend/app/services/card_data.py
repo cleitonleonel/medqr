@@ -42,7 +42,7 @@ def card_view(data: dict) -> CardView:
     alerts += [f"{a} (intol.)" for a in (m.get("drug_intolerances") or [])]
     conds = []
     for k in ("chronic_diseases", "neurological_conditions", "cardiovascular_conditions",
-              "respiratory_conditions", "other_conditions"):
+              "respiratory_conditions", "ongoing_treatments", "implants", "other_conditions"):
         conds += m.get(k) or []
     if m.get("seizures"):
         conds.append("Convulsões")
