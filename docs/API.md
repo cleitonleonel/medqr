@@ -15,6 +15,7 @@ Todas as rotas da API são servidas sob o prefixo `/api` (via proxy Nginx em pro
 | Método | Rota | Acesso | Descrição |
 |---|---|---|---|
 | `POST` | `/api/auth/login` | Público (rate limit) | Autentica usuário/senha e retorna JWT (`access_token`). |
+| `POST` | `/api/auth/register` | Público (rate limit) | Envia solicitação de cadastro (`approval_status=pending`) para aprovação do admin. |
 | `GET` | `/api/auth/me` | Autenticado | Retorna dados do usuário autenticado (`id`, `username`, `role`). |
 | `POST` | `/api/auth/change-password` | Autenticado | Altera a senha do próprio usuário (exige senha atual e nova senha >= 10 chars). |
 
@@ -27,6 +28,8 @@ Todas as rotas da API são servidas sob o prefixo `/api` (via proxy Nginx em pro
 | `GET` | `/api/users` | `admin` | Lista todos os usuários do sistema. |
 | `POST` | `/api/users` | `admin` | Cria novo usuário (`operator` ou `admin`). |
 | `PATCH` | `/api/users/{uid}` | `admin` | Atualiza perfil, status ativo/inativo ou redefine senha (protege auto-bloqueio/rebaixamento do próprio admin). |
+| `POST` | `/api/users/{uid}/approve` | `admin` | Aprova solicitação pendente, ativa a conta e envia e-mail de boas-vindas com GIF tutorial PT-BR via SMTP. |
+| `POST` | `/api/users/{uid}/reject` | `admin` | Recusa solicitação pendente mantendo a conta inativa. |
 | `GET` | `/api/audit` | `admin` | Lista eventos da trilha de auditoria paginados (apenas IDs, ator, ação, IP e metadados neutros — **zero dados médicos**). |
 
 ---

@@ -104,8 +104,9 @@ Em emergências médicas, cada segundo conta — e nem sempre há sinal de inter
 | | Recurso | Como funciona |
 | :-: | :--- | :--- |
 | 📝 | **Cadastro em 6 etapas** | Dados pessoais, informações médicas, medicamentos, contatos de emergência, profissionais e observações — com prévia ao vivo da carteira CR80 e medidor de tamanho do QR. |
-| 🪪 | **Emissão multiformato** | Carteira **CR80 (`85,6 × 54 mm`)** em **PDF** e **PNG**, **Tela de bloqueio 9:16**, **Adesivo PNG**, impressão direta e exportação **JSON**. |
+| 🪪 | **Emissão & QR Personalizado** | Carteira **CR80 (`85,6 × 54 mm`)** em **PDF** e **PNG**, **Tela de bloqueio 9:16**, **Adesivo PNG** e **QR Code customizável** (logo MedQR no centro, 6 modelos prontos, degradê, cores e formatos de módulos/cantos). |
 | 📡 | **Leitor PWA 100% Offline** | Rota `/ler` funciona sem login e sem internet (câmera, upload de imagem ou código/link `#MQ1`), remontando automaticamente QR Codes múltiplos em qualquer ordem. |
+| ✉️ | **Cadastro com Aprovação & SMTP** | Tela pública `/cadastro` para solicitação de acesso; o admin aprova/recusa em `/usuarios` e o sistema envia e-mail padronizado de boas-vindas com **GIF tutorial em PT-BR** via SMTP (`.env`). |
 | 🔗 | **Modo Híbrido Opcional** | Link público revogável (`/p/{token}`) e QR dinâmico para manter a ficha atualizada sem reimprimir a carteira (nunca expõe CPF, endereço ou foto). |
 | 🛡️ | **Segurança & LGPD** | Minimização de dados no QR, privacidade granular por seção, criptografia **AES-256-GCM** (PBKDF2 200k), RBAC (`admin`/`operator`), anti-IDOR, CSP no Nginx e auditoria sem dados clínicos. |
 | 🎨 | **Material Design 3** | Superfícies tonais claro/escuro, navegação adaptativa (Drawer + Bottom Navigation Pill), contraste WCAG AA e 0 overflow em Desktop, Tablet e Mobile. |

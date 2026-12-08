@@ -29,6 +29,12 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 | `HTTP_PORT` | Não | `8080` | Porta publicada pelo Nginx no host (única porta exposta). |
 | `QR_MAX_CHARS` | Não | `900` | Limite de caracteres por QR Code antes de oferecer fragmentação. |
 | `QR_READER_BASE_URL` | Não | — | URL pública opcional do leitor para embutir `<url>#MQ1...` nos QR Codes. |
+| `APP_BASE_URL` | Não | `https://medqr.isolutionstech.com.br` | URL pública usada nos links do e-mail de boas-vindas. |
+| `SMTP_HOST` / `SMTP_PORT` | Não | `smtp.gmail.com` / `587` | Servidor e porta SMTP para envio de e-mail ao aprovar novos usuários. |
+| `SMTP_USER` / `SMTP_PASSWORD` | Não | — | Credenciais SMTP (no Gmail, utilize uma **Senha de App** de 16 caracteres). |
+| `SMTP_FROM` | Não | `SMTP_USER` | Remetente exibido nos e-mails (ex.: `MedQR <seu-email@gmail.com>`). |
+| `SMTP_USE_TLS` / `SMTP_USE_SSL` | Não | `true` / `false` | Modo de criptografia SMTP (`STARTTLS` na porta 587 ou `SSL` na 465). |
+| `WELCOME_TUTORIAL_URL` | Não | — | Link opcional para vídeo tutorial curto (além do GIF PT-BR já embutido no e-mail). |
 
 > **Nunca versione o arquivo `.env`**, backups `.db` ou chaves privadas no Git.
 
