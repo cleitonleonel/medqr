@@ -1,4 +1,4 @@
-import { KeyRound, Loader2, Shield, UserCheck, UserPlus, UserX } from 'lucide-react'
+import { Check, KeyRound, Loader2, Mail, Shield, UserCheck, UserPlus, UserX, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -102,6 +102,39 @@ export default function Users() {
     }
   }
 
+  const onApprove = async (u: UserItem) => {
+    setBusy(true)
+    try {
+      const res = await Api.approveUser(u.id)
+      toast.success(
+        res.email_sent
+          ? `${u.username} aprovado(a) e e-mail de boas-vindas enviado!`
+          : `${u.username} aprovado(a)! Configure SMTP no .env para envio automático de e-mail.`,
+      )
+      await load()
+    } catch (err) {
+      toast.error(apiError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onReject = async (u: UserItem) => {
+    setBusy(true)
+    try {
+      await Api.rejectUser(u.id)
+      toast.success(`Solicitação de ${u.username} recusada.`)
+      await load()
+    } catch (err) {
+      toast.error(apiError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const pendingUsers = users.filter((u) => u.approval_status === 'pending')
+  const approvedOrOtherUsers = users.filter((u) => u.approval_status !== 'pending')
+
   return (
     <div className="space-y-6 rise">
       <div>
@@ -110,15 +143,61 @@ export default function Users() {
           Administração &amp; Auditoria
         </h1>
         <p className="mt-1 text-muted-foreground">
-          Gerencie operadores e acompanhe a trilha de auditoria LGPD (nenhum dado médico é registrado nos logs).
+          Aprove solicitações de novos usuários, gerencie operadores e acompanhe a trilha de auditoria LGPD.
         </p>
       </div>
 
-      <Tabs defaultValue="users" className="space-y-4">
+      <Tabs defaultValue={pendingUsers.length > 0 ? 'pending' : 'users'} className="space-y-4">
         <TabsList>
-          <TabsTrigger value="users" className="min-h-11">Usuários ({users.length})</TabsTrigger>
+          <TabsTrigger value="users" className="min-h-11">Usuários ({approvedOrOtherUsers.length})</TabsTrigger>
+          <TabsTrigger value="pending" className="min-h-11">
+            Solicitações
+            {pendingUsers.length > 0 && (
+              <span className="ml-1 rounded-full bg-destructive px-2 py-0.5 text-[11px] font-bold text-destructive-foreground">
+                {pendingUsers.length}
+              </span>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="audit" className="min-h-11">Auditoria ({auditTotal})</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="pending" className="space-y-3">
+          {pendingUsers.length === 0 ? (
+            <Card className="p-8 text-center text-sm text-muted-foreground">
+              Nenhuma solicitação de cadastro pendente no momento.
+            </Card>
+          ) : (
+            pendingUsers.map((u) => (
+              <Card key={u.id} className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">{u.full_name || u.username}</span>
+                    <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                      Pendente
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <span>@{u.username}</span>
+                    {u.email && (
+                      <span className="inline-flex items-center gap-1">
+                        <Mail className="size-3.5" />{u.email}
+                      </span>
+                    )}
+                    <span>Solicitado em {fmtDate(u.created_at)}</span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" className="min-h-11" disabled={busy} onClick={() => onApprove(u)}>
+                    <Check className="size-4" />Aprovar e enviar e-mail
+                  </Button>
+                  <Button variant="outline" size="sm" className="min-h-11 text-destructive" disabled={busy} onClick={() => onReject(u)}>
+                    <X className="size-4" />Recusar
+                  </Button>
+                </div>
+              </Card>
+            ))
+          )}
+        </TabsContent>
 
         <TabsContent value="users" className="space-y-5">
           <Card className="p-5">
@@ -175,7 +254,7 @@ export default function Users() {
             <div className="flex justify-center py-10"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
           ) : (
             <div className="space-y-3">
-              {users.map((u) => {
+              {approvedOrOtherUsers.map((u) => {
                 const isMe = u.id === me?.id
                 return (
                   <Card key={u.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">

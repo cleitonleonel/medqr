@@ -26,6 +26,15 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
       UPLOAD_DIR: /data/uploads
       QR_MAX_CHARS: ${QR_MAX_CHARS:-900}
+      APP_BASE_URL: ${APP_BASE_URL:-https://medqr.isolutionstech.com.br}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
+      WELCOME_TUTORIAL_URL: ${WELCOME_TUTORIAL_URL:-}
     volumes: [uploads:/data/uploads]
 
   frontend:

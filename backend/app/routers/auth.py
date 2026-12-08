@@ -13,17 +13,22 @@ from app.schemas.auth import (
     AuditLogOut,
     ChangePasswordRequest,
     LoginRequest,
+    RegisterOut,
+    RegisterRequest,
     TokenOut,
+    UserApprovalOut,
     UserCreate,
     UserOut,
     UserUpdate,
 )
 from app.services.audit_service import record_audit
+from app.services.email_service import send_welcome_email
 from app.utils.deps import get_current_user, require_admin
 
 router = APIRouter(prefix="/api", tags=["auth"])
 _failures: dict[str, list[float]] = defaultdict(list)
 _ip_failures: dict[str, list[float]] = defaultdict(list)
+_register_attempts: dict[str, list[float]] = defaultdict(list)
 _last_prune: float = 0.0
 _DUMMY_HASH = hash_password("dummy-password-for-timing")
 
@@ -66,6 +71,17 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
 
     user = db.query(User).filter(User.username == body.username).first()
     ok = verify_password(body.password, user.password_hash if user else _DUMMY_HASH)
+    if user and ok and not user.is_active:
+        if user.approval_status == "pending":
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "Seu cadastro está aguardando aprovação do administrador. Você receberá um e-mail quando for liberado.",
+            )
+        if user.approval_status == "rejected":
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "Sua solicitação de acesso não foi aprovada.",
+            )
     if not (user and ok and user.is_active):
         _failures[key].append(now)
         _ip_failures[ip].append(now)
@@ -77,6 +93,50 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     record_audit(db, "auth.login", "auth", user=user, request=request)
     db.commit()
     return TokenOut(access_token=create_access_token(user.username, user.role))
+
+
+@router.post("/auth/register", response_model=RegisterOut, status_code=201)
+def register(body: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+    s = get_settings()
+    ip = _client_ip(request)
+    now = time.time()
+    _register_attempts[ip] = [t for t in _register_attempts[ip] if now - t < s.login_window_seconds]
+    if len(_register_attempts[ip]) >= s.login_max_failures:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Muitas solicitações. Aguarde alguns minutos.")
+    _register_attempts[ip].append(now)
+
+    uname = body.username.strip()
+    if db.query(User).filter(User.username == uname).first():
+        raise HTTPException(status.HTTP_409_CONFLICT, "Este nome de usuário já está em uso.")
+    if db.query(User).filter(User.email == body.email).first():
+        raise HTTPException(status.HTTP_409_CONFLICT, "Este e-mail já possui uma solicitação ou conta cadastrada.")
+
+    u = User(
+        username=uname,
+        full_name=body.full_name,
+        email=body.email,
+        password_hash=hash_password(body.password),
+        role="operator",
+        is_active=False,
+        approval_status="pending",
+    )
+    db.add(u)
+    db.flush()
+    record_audit(
+        db,
+        "user.register",
+        "user",
+        username=uname,
+        target_id=u.id,
+        request=request,
+        detail="approval_status=pending",
+    )
+    db.commit()
+    return RegisterOut(
+        message="Solicitação enviada! Assim que um administrador aprovar, você receberá um e-mail de boas-vindas.",
+        username=u.username,
+        approval_status=u.approval_status,
+    )
 
 
 @router.get("/auth/me", response_model=UserOut)
@@ -167,6 +227,61 @@ def update_user(
             detail=" ".join(changes),
         )
         db.commit()
+    return u
+
+
+@router.post("/users/{uid}/approve", response_model=UserApprovalOut)
+def approve_user(
+    uid: int,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    u = db.get(User, uid)
+    if not u:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Usuário não encontrado.")
+    u.approval_status = "approved"
+    u.is_active = True
+    email_sent = send_welcome_email(to_email=u.email or "", full_name=u.full_name, username=u.username)
+    record_audit(
+        db,
+        "user.approve",
+        "user",
+        user=admin,
+        target_id=u.id,
+        request=request,
+        detail=f"username={u.username} email_sent={email_sent}",
+    )
+    db.commit()
+    db.refresh(u)
+    return UserApprovalOut(user=UserOut.model_validate(u), email_sent=email_sent)
+
+
+@router.post("/users/{uid}/reject", response_model=UserOut)
+def reject_user(
+    uid: int,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    u = db.get(User, uid)
+    if not u:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Usuário não encontrado.")
+    if u.id == admin.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Não é possível recusar o próprio usuário.")
+    u.approval_status = "rejected"
+    u.is_active = False
+    record_audit(
+        db,
+        "user.reject",
+        "user",
+        user=admin,
+        target_id=u.id,
+        request=request,
+        detail=f"username={u.username}",
+    )
+    db.commit()
+    db.refresh(u)
     return u
 
 

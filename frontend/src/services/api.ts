@@ -61,7 +61,10 @@ export interface QRResult {
   fragments: { index: number; total: number; chars: number; version: number; png_data_url: string }[]
 }
 export interface Dashboard { persons: number; cards: number; qr_codes: number; incomplete: number; recent: PersonListItem[] }
-export interface UserItem { id: number; username: string; role: 'admin' | 'operator'; is_active: boolean; created_at: string }
+export interface UserItem {
+  id: number; username: string; full_name?: string | null; email?: string | null
+  role: 'admin' | 'operator'; is_active: boolean; approval_status?: 'approved' | 'pending' | 'rejected'; created_at: string
+}
 export interface AuditLogItem {
   id: number; user_id: number | null; username: string; action: string
   target_type: string; target_id: string | null; ip: string | null; detail: string | null; created_at: string
@@ -99,11 +102,17 @@ export const Api = {
     http.get<Blob>(`/persons/${id}/export-json`, { params: { kind }, responseType: 'blob' }).then((r) => r.data),
   changePassword: (current_password: string, new_password: string) =>
     http.post('/auth/change-password', { current_password, new_password }),
+  register: (d: { full_name: string; email: string; username: string; password: string }) =>
+    http.post<{ message: string; username: string; approval_status: string }>('/auth/register', d).then((r) => r.data),
   listUsers: () => http.get<UserItem[]>('/users').then((r) => r.data),
   createUser: (d: { username: string; password: string; role: 'admin' | 'operator' }) =>
     http.post<UserItem>('/users', d).then((r) => r.data),
   updateUser: (id: number, d: { role?: 'admin' | 'operator'; is_active?: boolean; password?: string }) =>
     http.patch<UserItem>(`/users/${id}`, d).then((r) => r.data),
+  approveUser: (id: number) =>
+    http.post<{ user: UserItem; email_sent: boolean }>(`/users/${id}/approve`).then((r) => r.data),
+  rejectUser: (id: number) =>
+    http.post<UserItem>(`/users/${id}/reject`).then((r) => r.data),
   listAudit: (params?: { action?: string; username?: string; skip?: number; limit?: number }) =>
     http.get<{ items: AuditLogItem[]; total: number }>('/audit', { params }).then((r) => r.data),
 }

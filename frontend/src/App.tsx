@@ -11,6 +11,7 @@ import PersonForm from '@/pages/PersonForm'
 import People from '@/pages/People'
 import PublicProfile from '@/pages/PublicProfile'
 import Reader from '@/pages/Reader'
+import Register from '@/pages/Register'
 import Users from '@/pages/Users'
 import { getToken } from '@/services/api'
 import { AuthProvider, useAuth } from '@/services/auth'
@@ -47,6 +48,7 @@ export default function App() {
       <Toaster richColors position="top-center" />
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/cadastro" element={<Register />} />
         <Route element={<Chooser />}><Route path="/ler" element={<Reader />} /></Route>
         <Route element={<PublicShell />}><Route path="/p/:token" element={<PublicProfile />} /></Route>
         <Route element={<RequireAuth />}>

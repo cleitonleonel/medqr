@@ -1,12 +1,44 @@
+import re
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class LoginRequest(BaseModel):
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=256)
+
+
+class RegisterRequest(BaseModel):
+    full_name: str = Field(min_length=3, max_length=120)
+    email: str = Field(min_length=5, max_length=160)
+    username: str = Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
+    password: str = Field(min_length=10, max_length=256)
+
+    @field_validator("full_name")
+    @classmethod
+    def _clean_name(cls, v: str) -> str:
+        c = v.strip()
+        if len(c) < 3:
+            raise ValueError("Informe seu nome completo.")
+        return c
+
+    @field_validator("email")
+    @classmethod
+    def _clean_email(cls, v: str) -> str:
+        c = v.strip().lower()
+        if not _EMAIL_RE.match(c):
+            raise ValueError("Informe um e-mail válido.")
+        return c
+
+
+class RegisterOut(BaseModel):
+    message: str
+    username: str
+    approval_status: str
 
 
 class TokenOut(BaseModel):
@@ -19,9 +51,17 @@ class UserOut(BaseModel):
 
     id: int
     username: str
+    full_name: str | None = None
+    email: str | None = None
     role: str
     is_active: bool
+    approval_status: str = "approved"
     created_at: datetime
+
+
+class UserApprovalOut(BaseModel):
+    user: UserOut
+    email_sent: bool
 
 
 class UserCreate(BaseModel):
