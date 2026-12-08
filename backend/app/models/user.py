@@ -21,4 +21,5 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(16), default="operator")  # admin | operator
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     approval_status: Mapped[str] = mapped_column(String(16), default="approved")  # approved | pending | rejected
+    token_version: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

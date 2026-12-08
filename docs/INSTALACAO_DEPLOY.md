@@ -48,11 +48,12 @@ No `docker-compose.yml`, apenas o serviço `frontend` (Nginx) expõe porta no ho
 docker compose up -d --build
 ```
 
-Verifique o status e os logs:
+Verifique o status, os logs e como recarregar após editar o `.env` (por exemplo, ao configurar `SMTP_*`):
 
 ```bash
 docker compose ps
-docker compose logs -f backend
+docker compose logs -f --tail=50 backend
+docker compose up -d --force-recreate backend
 ```
 
 ### Mudando a porta no servidor

@@ -14,7 +14,7 @@ def create(client, auth, sample):
 
 def test_auth_required_and_login_throttle(client):
     assert client.get("/api/persons").status_code == 401
-    assert client.get("/api/health").json() == {"status": "ok"}
+    assert client.get("/api/health").json()["status"] == "ok"
     for _ in range(3):
         assert client.post("/api/auth/login", json={"username": "admin", "password": "x"}).status_code == 401
     assert client.post("/api/auth/login", json={"username": "admin", "password": "senha-admin-123"}).status_code == 429

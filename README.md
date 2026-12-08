@@ -108,7 +108,7 @@ Em emergências médicas, cada segundo conta — e nem sempre há sinal de inter
 | 📡 | **Leitor PWA 100% Offline** | Rota `/ler` funciona sem login e sem internet (câmera, upload de imagem ou código/link `#MQ1`), remontando automaticamente QR Codes múltiplos em qualquer ordem. |
 | ✉️ | **Cadastro com Aprovação & SMTP** | Tela pública `/cadastro` para solicitação de acesso; o admin aprova/recusa em `/usuarios` e o sistema envia e-mail padronizado de boas-vindas com **GIF tutorial em PT-BR** via SMTP (`.env`). |
 | 🔗 | **Modo Híbrido Opcional** | Link público revogável (`/p/{token}`) e QR dinâmico para manter a ficha atualizada sem reimprimir a carteira (nunca expõe CPF, endereço ou foto). |
-| 🛡️ | **Segurança & LGPD** | Minimização de dados no QR, privacidade granular por seção, criptografia **AES-256-GCM** (PBKDF2 200k), RBAC (`admin`/`operator`), anti-IDOR, CSP no Nginx e auditoria sem dados clínicos. |
+| 🛡️ | **Segurança, Ed25519 & LGPD** | Minimização de dados no QR, criptografia **AES-256-GCM** (PBKDF2 200k), **assinatura digital offline Ed25519** verificável no leitor, revogação real de sessões JWT (`token_version`), RBAC/anti-IDOR e auditoria sem dados clínicos. |
 | 🎨 | **Material Design 3** | Superfícies tonais claro/escuro, navegação adaptativa (Drawer + Bottom Navigation Pill), contraste WCAG AA e 0 overflow em Desktop, Tablet e Mobile. |
 
 ---
@@ -142,6 +142,11 @@ docker compose up -d --build
 - 🔌 **Sem conflito de portas:** apenas o `frontend` (Nginx) publica porta no host (`${HTTP_PORT:-8080}:80`); `db` e `backend` ficam isolados na rede interna do Docker.
 - 🍓 **Pronto para Raspberry Pi / ARM 32-bit (`armv7l`):** o [`backend/Dockerfile`](backend/Dockerfile) detecta a arquitetura automaticamente em *multi-stage build*, compila `pillow`, `zxing-cpp` e `cffi` com `CMAKE_BUILD_PARALLEL_LEVEL=1` e usa `psycopg` + `libpq5`.
 - 🔒 **HTTPS:** obrigatório no celular para câmera (`getUserMedia`) e WebCrypto (`MQ1.E`). Coloque um proxy TLS (Caddy, Traefik ou Nginx) na frente e configure `CORS_ORIGINS`.
+- 📋 **Logs e recarga do `.env` em produção:**
+  ```bash
+  docker compose logs -f --tail=50 backend      # acompanhar logs em tempo real
+  docker compose up -d --force-recreate backend # recarregar após editar o .env (ex.: SMTP)
+  ```
 
 ---
 
@@ -156,6 +161,8 @@ cd frontend && npm install && cd ..
 # 🚀 Sobe backend (:8000) + frontend (:5173), cria backend/.env e aplica migrações:
 poetry run python manage.py dev
 ```
+
+> 💡 **Dica:** no modo local, o backend lê **`backend/.env`** (no Docker Compose, lê o **`.env`** da raiz). Para testar e-mail SMTP localmente, coloque as variáveis `SMTP_*` em `backend/.env`.
 
 <details>
 <summary><strong>🛠️ Ver todos os comandos do <code>manage.py</code></strong></summary>

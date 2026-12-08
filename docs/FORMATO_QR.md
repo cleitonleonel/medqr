@@ -27,10 +27,15 @@ Fragmentação: acima de `QR_MAX_CHARS` (padrão 900) o corpo é dividido em par
 
 ## Criptografia (opcional)
 - Aplicada **depois** do GZIP (dados cifrados não comprimem).
-- Chave: PBKDF2-HMAC-SHA256, 200 000 iterações, `salt` de 16 bytes → 32 bytes.
+- **Parâmetros versionados (`MQ1.E`):** PBKDF2-HMAC-SHA256, `200.000` iterações, `salt` de 16 bytes → chave AES-256 de 32 bytes.
 - Blob: `salt(16) | nonce(12) | ciphertext+tag(16)`; AAD = `MQ1.E`.
-- A **senha nunca entra no QR nem é armazenada**. Leitura offline: o leitor pede a senha e executa PBKDF2 + AES-GCM com WebCrypto (requer HTTPS ou localhost, condição já exigida pelo PWA).
+- A **senha nunca entra no QR nem é armazenada**. Leitura offline: o leitor pede a senha e executa PBKDF2 + AES-GCM com WebCrypto (requer HTTPS ou localhost, condição já exigida pelo PWA), com backoff local após 3 falhas consecutivas.
 - Sem senha, não há recuperação.
+
+## Assinatura Digital Offline (Ed25519 — opcional)
+- Para diferenciar **integridade estrutural** (`gid`) de **autenticidade de origem**, o backend pode assinar o payload canônico (`JSON` com chaves ordenadas recursivamente, sem `_sig`) com **Ed25519** quando `SIGNING_PRIVATE_KEY` está configurada no `.env`.
+- A assinatura é embutida no campo `_sig: { "alg": "Ed25519", "kid": "v1", "val": "<b64u>" }` (64 bytes raw / ~86 chars Base64 URL-safe), mantendo **100% de retrocompatibilidade** com leitores `MQ1` legados.
+- A chave pública é exposta em `GET /api/public/signing-key` (e cacheada localmente pelo PWA), permitindo verificação **100% offline** em `/ler` com selo visual claro: **Verificada**, **Sem assinatura** ou **Adulterada**.
 
 ## Esquema do payload (`medical_id`, versão 1)
 Veja `shared/schema/medical_id.v1.schema.json`. Campos vazios são omitidos. **Não entram no QR**: foto, CPF, endereço (minimização de dados).

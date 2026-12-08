@@ -21,14 +21,14 @@ Dados médicos são **dados pessoais sensíveis** sob a LGPD (Lei nº 13.709/201
 
 ---
 
-## 3. Autenticação, RBAC e Anti-IDOR
+## 3. Autenticação, RBAC, Revogação de Sessão e Anti-IDOR
 
 - **Senhas:** `bcrypt` com pré-hash SHA-256 (evita o limite silencioso de 72 bytes do bcrypt).
-- **Sessão:** JWT assinado com `SECRET_KEY` (`>= 32` caracteres obrigatórios em `ENVIRONMENT=production`).
-- **Rate limit de login:** proteção contra força bruta na rota `/api/auth/login`.
+- **Sessão e Revogação Real:** JWT assinado com `SECRET_KEY` (`>= 32` caracteres obrigatórios em `ENVIRONMENT=production`) contendo `ver` (`token_version`). Trocar senha, alterar perfil, desativar usuário ou acionar `POST /api/auth/logout-all` incrementa `token_version` e **invalida imediatamente todos os tokens anteriores**.
+- **Rate limit de login e cadastro:** proteção contra força bruta em `/api/auth/login` e `/api/auth/register`, além de backoff local no leitor `/ler` após 3 tentativas incorretas de senha em QR `MQ1.E`.
 - **RBAC + Anti-IDOR:**
   - `operator` só visualiza, edita, emite ou exclui registros onde `owner_id == current_user.id`.
-  - `admin` gerencia usuários e audita eventos, com proteção contra auto-desativação ou remoção do próprio privilégio administrativo.
+  - `admin` aprova/recusa solicitações, gerencia/exclui usuários e audita eventos, com proteção contra auto-desativação, auto-exclusão ou remoção do próprio privilégio administrativo.
 
 ---
 
@@ -56,12 +56,14 @@ A tabela `audit_logs` registra **apenas**:
 
 ---
 
-## 6. Auditoria Automatizada
+## 6. Retenção, Exclusão, Backup e Auditoria Automatizada
 
-Em ambiente local com as skills da squad, execute:
+- **Exclusão definitiva (Direito ao Apagamento — LGPD):** excluir uma pessoa (`DELETE /api/persons/{pid}`) ou um usuário (`DELETE /api/users/{uid}`) remove os registros no banco (`ON DELETE CASCADE`) e apaga permanentemente as fotos vinculadas em `UPLOAD_DIR`, preservando apenas a trilha de auditoria sem dados clínicos (`ON DELETE SET NULL`).
+- **Backups em produção:** recomenda-se dump diário do PostgreSQL (`pg_dump`) cifrado em repouso (`age`/`gpg`) fora do servidor, com teste periódico de restauração e rotação de chaves.
+- **Auditoria AppSec obrigatória no CI:** o script versionado `backend/tools/security_audit.py` roda obrigatoriamente em todo push/PR via `.github/workflows/ci.yml`:
 
 ```bash
-poetry run python .agents/skills/medqr-appsec-lgpd/scripts/security_audit.py
+poetry run python backend/tools/security_audit.py
 ```
 
-O script verifica estaticamente headers de segurança, segredos hardcoded, configuração de produção, minimização no payload e padrões de risco no backend e frontend.
+O script verifica estaticamente headers de segurança/CSP, segredos hardcoded, configuração de produção, `PRAGMA foreign_keys=ON`, validação de upload e bloqueio de cache de `/api/*` no PWA.

@@ -1,12 +1,28 @@
-"""Endpoint público somente leitura para o modo híbrido opcional (token revogável)."""
+"""Endpoint público somente leitura para o modo híbrido opcional (token revogável) e chave pública Ed25519."""
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.database import get_db
 from app.models import Person
 from app.services import qr_service
+from app.services.signature_service import public_key_from_private
 
 router = APIRouter(prefix="/api/public", tags=["public"])
+
+
+@router.get("/signing-key")
+def get_signing_key():
+    """Retorna a chave pública Ed25519 do emissor para verificação offline de autenticidade."""
+    s = get_settings()
+    if not s.signing_private_key or not s.signing_private_key.strip():
+        return {"enabled": False, "alg": "Ed25519", "kid": s.signing_key_id, "public_key": None}
+    return {
+        "enabled": True,
+        "alg": "Ed25519",
+        "kid": s.signing_key_id,
+        "public_key": public_key_from_private(s.signing_private_key),
+    }
 
 
 @router.get("/p/{token}")

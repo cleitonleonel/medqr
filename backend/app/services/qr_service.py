@@ -413,6 +413,9 @@ def build_qr_set(
     visual: QRVisualOptions | None = None,
 ) -> QRSet:
     payload = build_payload(data, issued_at, exclude_sections=exclude_sections)
+    from app.services.signature_service import sign_payload
+
+    payload = sign_payload(payload)
     enc = encode_payload(payload, passphrase)
     texts = split_fragments(enc, max_chars, reader_url=reader_url)
     if len(texts) > 1 and not allow_fragments:

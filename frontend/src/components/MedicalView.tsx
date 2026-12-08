@@ -1,10 +1,11 @@
-import { Droplet, HeartPulse, Phone, Pill, ShieldAlert, Stethoscope, UserRound } from 'lucide-react'
+import { Droplet, HeartPulse, Phone, Pill, ShieldAlert, ShieldCheck, ShieldQuestion, Stethoscope, UserRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { ageOf, fmtDate } from '@/lib/utils'
 import type { MedicalPayload } from '@/types/medical'
 import { MEDICAL_LISTS } from '@/types/medical'
+import type { SignatureStatus } from '@/utils/signature'
 
 const sexLabel: Record<string, string> = { F: 'Feminino', M: 'Masculino', O: 'Outro' }
 const arr = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
@@ -19,7 +20,7 @@ function Section({ icon, title, children }: { icon: ReactNode; title: string; ch
 }
 
 /** Exibe o payload médico lido do QR Code. Usado pelo leitor offline e pela tela de detalhe. */
-export function MedicalView({ payload }: { payload: MedicalPayload }) {
+export function MedicalView({ payload, signatureStatus }: { payload: MedicalPayload; signatureStatus?: SignatureStatus }) {
   const { person: p, medical: m = {} } = payload
   const allergies = [...arr(m.drug_allergies), ...arr(m.food_allergies).map((a) => `${a} (alimentar)`), ...arr(m.drug_intolerances).map((a) => `${a} (intolerância)`)]
   const age = ageOf(p.birth_date)
@@ -50,6 +51,21 @@ export function MedicalView({ payload }: { payload: MedicalPayload }) {
           <div className="flex items-start gap-3 border-t border-destructive/25 bg-destructive/10 p-4 text-destructive sm:px-6">
             <ShieldAlert className="mt-0.5 size-5 shrink-0" />
             <div><div className="text-xs font-bold uppercase tracking-wider">Alergias e intolerâncias</div><div className="mt-0.5 text-base font-semibold">{allergies.join(' · ')}</div></div>
+          </div>
+        )}
+        {signatureStatus === 'verified' && (
+          <div className="flex items-center gap-2 border-t border-ok/25 bg-ok/10 px-4 py-2.5 text-xs font-semibold text-ok sm:px-6">
+            <ShieldCheck className="size-4 shrink-0" />Autenticidade verificada offline (assinatura digital Ed25519 válida)
+          </div>
+        )}
+        {signatureStatus === 'invalid' && (
+          <div className="flex items-center gap-2 border-t border-destructive/30 bg-destructive/15 px-4 py-2.5 text-xs font-semibold text-destructive sm:px-6" role="alert">
+            <ShieldAlert className="size-4 shrink-0" />Assinatura digital inválida — este QR Code pode ter sido adulterado
+          </div>
+        )}
+        {signatureStatus === 'unsigned' && (
+          <div className="flex items-center gap-2 border-t border-border/60 bg-surface-low px-4 py-2 text-xs text-muted-foreground sm:px-6">
+            <ShieldQuestion className="size-4 shrink-0" />QR Code sem assinatura digital de origem
           </div>
         )}
       </div>

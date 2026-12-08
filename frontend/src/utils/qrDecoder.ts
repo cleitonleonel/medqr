@@ -4,6 +4,7 @@ import { decrypt, sha256Hex } from './crypto'
 import { validatePayload } from './medicalPayload'
 import type { MedicalPayload } from '@/types/medical'
 import type { Mode } from './qrEncoder'
+import { verifyPayloadSignature, type SignatureStatus } from './signature'
 
 export interface Fragment { mode: Mode; gid: string; idx: number; total: number; chunk: string }
 
@@ -42,7 +43,11 @@ export function progressOf(texts: string[]): Progress | null {
   return { gid: f.gid, mode: f.mode, total: f.total, have: [...new Set(frags.map((x) => x.idx))].sort((a, b) => a - b) }
 }
 
-export async function reassemble(texts: string[], passphrase?: string): Promise<{ payload: MedicalPayload; warnings: string[] }> {
+export async function reassemble(
+  texts: string[],
+  passphrase?: string,
+  pubKeyB64u?: string | null,
+): Promise<{ payload: MedicalPayload; warnings: string[]; signatureStatus: SignatureStatus }> {
   const prog = progressOf(texts)
   if (!prog) throw new FormatError('Nenhum QR Code lido.')
   const byIdx = new Map(texts.map(parseFragment).map((f) => [f.idx, f.chunk]))
@@ -62,7 +67,12 @@ export async function reassemble(texts: string[], passphrase?: string): Promise<
     if (e instanceof FormatError) throw e
     throw new FormatError('Conteúdo descompactado não é JSON válido.')
   }
-  return validatePayload(obj)
+  const validated = validatePayload(obj)
+  const signatureStatus =
+    obj && typeof obj === 'object'
+      ? await verifyPayloadSignature(obj as Record<string, unknown>, pubKeyB64u)
+      : 'unsigned'
+  return { ...validated, signatureStatus }
 }
 
 /** Lê um QR Code de um ImageData (câmera ou arquivo). */

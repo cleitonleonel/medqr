@@ -21,7 +21,7 @@ def get_current_user(
     except jwt.PyJWTError as e:
         raise err from e
     user = db.query(User).filter(User.username == claims.get("sub")).first()
-    if not user or not user.is_active:
+    if not user or not user.is_active or claims.get("ver") != user.token_version:
         raise err
     return user
 

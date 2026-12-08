@@ -17,12 +17,7 @@ jobs:
       - name: Ruff lint
         run: ruff check --no-cache backend manage.py
       - name: AppSec static audit
-        run: |
-          if [ -f .agents/skills/medqr-appsec-lgpd/scripts/security_audit.py ]; then
-            python3 .agents/skills/medqr-appsec-lgpd/scripts/security_audit.py
-          else
-            echo "Aviso: security_audit.py não versionado em .agents/; pulando auditoria estática."
-          fi
+        run: python3 backend/tools/security_audit.py
 
   backend-sqlite:
     runs-on: ubuntu-latest

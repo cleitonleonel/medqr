@@ -93,7 +93,7 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     _failures.pop(key, None)
     record_audit(db, "auth.login", "auth", user=user, request=request)
     db.commit()
-    return TokenOut(access_token=create_access_token(user.username, user.role))
+    return TokenOut(access_token=create_access_token(user.username, user.role, user.token_version))
 
 
 @router.post("/auth/register", response_model=RegisterOut, status_code=201)
@@ -155,7 +155,20 @@ def change_password(
     if not verify_password(body.current_password, user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Senha atual incorreta.")
     user.password_hash = hash_password(body.new_password)
+    user.token_version += 1
     record_audit(db, "auth.change_password", "user", user=user, target_id=user.id, request=request)
+    db.commit()
+
+
+@router.post("/auth/logout-all", status_code=204)
+def logout_all_sessions(
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Revoga todas as sessões JWT ativas do usuário autenticado."""
+    user.token_version += 1
+    record_audit(db, "auth.logout_all", "user", user=user, target_id=user.id, request=request)
     db.commit()
 
 
@@ -218,6 +231,7 @@ def update_user(
         changes.append("password_reset")
 
     if changes:
+        u.token_version += 1
         record_audit(
             db,
             "user.update",

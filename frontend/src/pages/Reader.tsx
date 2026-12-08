@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { useOnline } from '@/layouts/AppLayout'
 import type { MedicalPayload } from '@/types/medical'
 import { reassemble, decodeImageFile, progressOf, scanImageData, type Progress } from '@/utils/qrDecoder'
+import { refreshSigningPublicKey, type SignatureStatus } from '@/utils/signature'
 
 function Camera_({ onText, onStop }: { onText: (t: string) => void; onStop: () => void }) {
   const video = useRef<HTMLVideoElement>(null)
@@ -57,19 +58,36 @@ export default function Reader() {
   const [pass, setPass] = useState('')
   const [pasted, setPasted] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState<{ payload: MedicalPayload; warnings: string[] } | null>(null)
+  const [result, setResult] = useState<{ payload: MedicalPayload; warnings: string[]; signatureStatus: SignatureStatus } | null>(null)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<Progress | null>(null)
+  const [passFails, setPassFails] = useState(0)
+  const [lockedUntil, setLockedUntil] = useState(0)
   const textsRef = useRef<string[]>([])
 
+  useEffect(() => {
+    refreshSigningPublicKey().catch(() => undefined)
+  }, [])
+
   const finish = useCallback(async (list: string[], passphrase?: string) => {
+    if (passphrase && Date.now() < lockedUntil) {
+      setError('Aguarde alguns segundos antes de tentar outra senha.')
+      return
+    }
     setBusy(true)
     try {
       const r = await reassemble(list, passphrase)
-      setResult(r); setCamera(false); setError(null)
+      setResult(r); setCamera(false); setError(null); setPassFails(0)
       navigator.vibrate?.(120)
-    } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
-  }, [])
+    } catch (e) {
+      setError((e as Error).message)
+      if (passphrase) {
+        const nextFails = passFails + 1
+        setPassFails(nextFails)
+        if (nextFails >= 3) setLockedUntil(Date.now() + 5000)
+      }
+    } finally { setBusy(false) }
+  }, [lockedUntil, passFails])
 
   const addText = useCallback((t: string) => {
     const clean = t.trim()
@@ -117,7 +135,7 @@ export default function Reader() {
     return (
       <div className="space-y-5 rise">
         {result.warnings.map((w) => <p key={w} className="rounded-md bg-amber-500/15 p-3 text-sm" role="alert">{w}</p>)}
-        <MedicalView payload={result.payload} />
+        <MedicalView payload={result.payload} signatureStatus={result.signatureStatus} />
         <div className="flex flex-wrap gap-2"><Button onClick={reset}><RotateCcw />Ler outro QR Code</Button><Button variant="outline" onClick={() => window.print()}>Imprimir</Button></div>
         <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground"><ShieldCheck className="size-3.5" />Lido neste aparelho. Nada foi enviado nem guardado.</p>
       </div>

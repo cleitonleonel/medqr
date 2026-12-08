@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     app_base_url: str = "https://medqr.isolutionstech.com.br"
     welcome_tutorial_url: str | None = None
 
+    # Assinatura digital offline opcional (Ed25519, chave privada raw 32 bytes em Base64 URL-safe)
+    signing_private_key: str | None = None
+    signing_key_id: str = "v1"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

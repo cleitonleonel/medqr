@@ -1,5 +1,6 @@
 import logging
 import secrets
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from app.services.qr_service import PayloadTooLarge
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("medqr")
+metrics_log = logging.getLogger("medqr.metrics")
 
 
 def ensure_admin() -> None:
@@ -67,6 +69,18 @@ for r in (auth.router, persons.router, public.router, qr.router, stats.router):
     app.include_router(r)
 
 
+@app.middleware("http")
+async def request_timing_middleware(request: Request, call_next):
+    """Observabilidade estruturada (latência e status) sem registrar conteúdo médico ou query params."""
+    t0 = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = round((time.perf_counter() - t0) * 1000, 1)
+    path = request.url.path
+    if path.startswith("/api/") and (elapsed_ms >= 250 or response.status_code >= 400 or "generate-" in path):
+        metrics_log.info("method=%s path=%s status=%d duration_ms=%.1f", request.method, path, response.status_code, elapsed_ms)
+    return response
+
+
 @app.exception_handler(PayloadTooLarge)
 async def too_large(_: Request, exc: PayloadTooLarge):
     return JSONResponse(status_code=409, content={"detail": {
@@ -75,6 +89,25 @@ async def too_large(_: Request, exc: PayloadTooLarge):
         "message": "Os dados excedem a capacidade segura de um QR Code. Gere múltiplos QR Codes numerados."}})
 
 
+@app.exception_handler(ValueError)
+async def value_error_handler(_: Request, exc: ValueError):
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, _: Exception):
+    log.exception("Erro interno não tratado em %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"detail": "Erro interno inesperado."})
+
+
 @app.get("/api/health", tags=["health"])
 def health():
-    return {"status": "ok"}
+    from sqlalchemy import text
+
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+        return {"status": "ok", "database": "ok"}
+    except Exception:
+        log.exception("Falha na verificação de saúde do banco de dados.")
+        return JSONResponse(status_code=503, content={"status": "degraded", "database": "error"})
