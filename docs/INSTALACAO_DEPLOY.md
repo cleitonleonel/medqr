@@ -116,7 +116,39 @@ poetry run python manage.py dev
 
 ---
 
-## 5. Pipeline de Verificação e CI
+## 5. Backup Automático e Restauração Interativa (`manage.py`)
+
+O `manage.py` possui comandos nativos (somente biblioteca padrão Python, sem precisar de Poetry no servidor) para fazer backup do **PostgreSQL rodando no Docker** (ou SQLite com `--mode sqlite`), enviar o backup por e-mail para a conta SMTP configurada e restaurar interativamente:
+
+```bash
+# Backup local + envio automático por e-mail (para BACKUP_EMAIL_TO ou SMTP_USER do .env)
+python3 manage.py create_backup --send-email
+
+# Listar backups salvos
+python3 manage.py list_backups
+
+# Restaurar interativamente (escolhe pelo número e cria backup -pre-restore antes)
+python3 manage.py restore_backup
+```
+
+### Criptografia AES-256 do backup (recomendado para LGPD)
+Crie uma senha forte em `~/.medqr_backup_key` (`chmod 600 ~/.medqr_backup_key`). Quando esse arquivo existe, `create_backup` cifra automaticamente o `.sql.gz` em `.sql.gz.enc` (AES-256-CBC + PBKDF2) antes de salvar/enviar por e-mail, e `restore_backup` descriptografa automaticamente.
+
+### Agendamento automático no servidor com Docker (`crontab` diário às 03:00)
+Rode o comando abaixo **no host onde o Docker está executando** (ex.: Raspberry Pi). Ele já inclui o `PATH` para o `docker` funcionar dentro do `cron`:
+
+```bash
+mkdir -p "$HOME/backups/medqr" && (crontab -l 2>/dev/null | grep -v "manage.py create_backup"; echo "0 3 * * * PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin cd $HOME/Desktop/medqr && /usr/bin/python3 manage.py create_backup --send-email >> $HOME/backups/medqr/backup.log 2>&1") | crontab -
+```
+
+Para conferir se o agendamento foi salvo:
+```bash
+crontab -l
+```
+
+---
+
+## 6. Pipeline de Verificação e CI
 
 O workflow `.github/workflows/ci.yml` executa automaticamente a cada push/PR:
 1. **Lint Python:** `ruff check --no-cache backend manage.py`

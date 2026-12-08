@@ -178,6 +178,9 @@ poetry run python manage.py dev
 | `poetry run python manage.py generate-keys` | Gera `SECRET_KEY` e `POSTGRES_PASSWORD` seguros. |
 | `poetry run python manage.py test` | Executa `ruff`, auditoria AppSec, `pytest`, `vitest` e `tsc --noEmit`. |
 | `poetry run python manage.py visual-qa` | Auditoria visual e responsiva automatizada em Chrome Headless (42 combinações). |
+| `python3 manage.py create_backup [--send-email]` | Faz backup compactado do PostgreSQL no Docker (ou `--mode sqlite`) e envia opcionalmente por e-mail SMTP. |
+| `python3 manage.py list_backups` | Lista os backups salvos com data e tamanho. |
+| `python3 manage.py restore_backup [ARQUIVO]` | Restaura um backup de forma interativa (cria backup `-pre-restore` antes). |
 
 </details>
 
