@@ -127,6 +127,12 @@ def send_welcome_email(*, to_email: str, full_name: str | None, username: str) -
         return False
 
     s = get_settings()
+    host = (s.smtp_host or "").strip()
+    user = (s.smtp_user or "").strip()
+    password = (s.smtp_password or "").strip()
+    if "gmail.com" in host.lower():
+        password = password.replace(" ", "")
+
     msg = build_welcome_email(
         to_email=to_email,
         full_name=full_name,
@@ -136,16 +142,19 @@ def send_welcome_email(*, to_email: str, full_name: str | None, username: str) -
     )
     try:
         if s.smtp_use_ssl:
-            with smtplib.SMTP_SSL(s.smtp_host, s.smtp_port, timeout=15) as server:
-                server.login(s.smtp_user or "", s.smtp_password or "")
+            with smtplib.SMTP_SSL(host, s.smtp_port, timeout=15) as server:
+                server.ehlo()
+                server.login(user, password)
                 server.send_message(msg)
         else:
-            with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=15) as server:
+            with smtplib.SMTP(host, s.smtp_port, timeout=15) as server:
+                server.ehlo()
                 if s.smtp_use_tls:
                     server.starttls()
-                server.login(s.smtp_user or "", s.smtp_password or "")
+                    server.ehlo()
+                server.login(user, password)
                 server.send_message(msg)
         return True
     except Exception:
-        logger.warning("Falha ao enviar e-mail de boas-vindas via SMTP.", exc_info=True)
+        logger.exception("Falha ao enviar e-mail de boas-vindas via SMTP (host=%s port=%s).", host, s.smtp_port)
         return False
