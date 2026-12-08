@@ -6,7 +6,7 @@
 
 # MedQR — Documentação Oficial
 
-> 🌐 **Site oficial:** [https://medqr.isolutionstech.com.br/](https://medqr.isolutionstech.com.br/) · 📷 **Leitor Offline (PWA):** [https://medqr.isolutionstech.com.br/ler](https://medqr.isolutionstech.com.br/ler)
+> 🌐 **Site oficial:** [https://medqr.isolutionstech.com.br/](https://medqr.isolutionstech.com.br/) · 🧪 **Modo Sandbox (sem cadastro):** [https://medqr.isolutionstech.com.br/demo](https://medqr.isolutionstech.com.br/demo) · 📷 **Leitor Offline (PWA):** [https://medqr.isolutionstech.com.br/ler](https://medqr.isolutionstech.com.br/ler)
 
 **MedQR** é um sistema completo de **identificação médica de emergência** que gera carteiras físicas e digitais (CR80 em PDF/PNG, tela de bloqueio 9:16 e adesivo) com **QR Code autossuficiente e 100% offline** (protocolo `MQ1`).
 

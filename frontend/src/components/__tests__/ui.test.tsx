@@ -5,8 +5,10 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MedicalView } from '@/components/MedicalView'
+import Demo from '@/pages/Demo'
 import Login from '@/pages/Login'
 import Reader from '@/pages/Reader'
+import Register from '@/pages/Register'
 import Users from '@/pages/Users'
 import { Api } from '@/services/api'
 import type { MedicalPayload } from '@/types/medical'
@@ -97,7 +99,50 @@ describe('Login (/login)', () => {
     expect(screen.getByLabelText(/Usuário/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/Senha/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Entrar/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Experimentar sem cadastro/i })).toHaveAttribute('href', '/demo')
     expect(screen.getByRole('link', { name: /Ler QR Code/i })).toHaveAttribute('href', '/ler')
+  })
+})
+
+describe('Demo (Modo Sandbox /demo)', () => {
+  it('renderiza ficha fictícia editável, prévia CR80 e abas de personalização sem login', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <Demo />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText(/Modo Sandbox/i)).toBeInTheDocument()
+    const nameInput = screen.getByLabelText(/Nome completo/i)
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Paciente Teste Sandbox')
+    expect(screen.getByText('Paciente Teste Sandbox')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /Estilo QR/i }))
+    expect(screen.getByText(/MedQR Clínico/i)).toBeInTheDocument()
+  })
+})
+
+describe('Register (Solicitação de acesso /cadastro)', () => {
+  it('envia solicitação pública de cadastro e exibe confirmação', async () => {
+    vi.spyOn(Api, 'register').mockResolvedValue({
+      message: 'Solicitação enviada com sucesso.',
+      username: 'maria.silva',
+      approval_status: 'pending',
+    })
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <Register />
+      </MemoryRouter>,
+    )
+    await user.type(screen.getByLabelText(/Nome completo/i), 'Maria Clara Silva')
+    await user.type(screen.getByLabelText(/E-mail/i), 'maria@exemplo.com')
+    await user.type(screen.getByLabelText(/Usuário desejado/i), 'maria.silva')
+    await user.type(screen.getByLabelText(/Senha/i), 'SenhaSuperForte123!')
+    await user.click(screen.getByRole('button', { name: /Enviar solicitação/i }))
+
+    await waitFor(() => expect(screen.getByText(/Solicitação enviada!/i)).toBeInTheDocument())
   })
 })
 

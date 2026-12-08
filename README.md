@@ -17,6 +17,9 @@
     <a href="https://medqr.isolutionstech.com.br/">
       <img src="https://img.shields.io/badge/🌐%20Acessar%20Sistema-medqr.isolutionstech.com.br-0F766E?style=for-the-badge" alt="Acessar MedQR" />
     </a>
+    <a href="https://medqr.isolutionstech.com.br/demo">
+      <img src="https://img.shields.io/badge/🧪%20Testar%20Sandbox-Sem%20Cadastro-D62839?style=for-the-badge" alt="Testar Modo Sandbox" />
+    </a>
     <a href="https://medqr.isolutionstech.com.br/ler">
       <img src="https://img.shields.io/badge/📷%20Leitor%20Offline-PWA%20Sem%20Login-14213D?style=for-the-badge" alt="Abrir Leitor Offline" />
     </a>
@@ -47,6 +50,7 @@
 
 Experimente o **MedQR** em produção:
 - **🔗 Plataforma completa:** **[https://medqr.isolutionstech.com.br/](https://medqr.isolutionstech.com.br/)**
+- **🧪 Modo Sandbox (teste agora sem cadastro):** **[https://medqr.isolutionstech.com.br/demo](https://medqr.isolutionstech.com.br/demo)**
 - **📷 Leitor de QR Code (100% offline, sem login):** **[https://medqr.isolutionstech.com.br/ler](https://medqr.isolutionstech.com.br/ler)**
 
 ---
