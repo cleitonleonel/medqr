@@ -29,6 +29,7 @@
     <img src="https://img.shields.io/badge/UI-Material%20Design%203-0F766E?style=flat-square&logo=materialdesign&logoColor=white" alt="Material Design 3" />
     <img src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64%20%7C%20armv7l-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Multi-arch" />
     <img src="https://img.shields.io/badge/LGPD-Privacy%20by%20Design-D62839?style=flat-square" alt="LGPD Privacy by Design" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/Licen%C3%A7a-MIT-14213D?style=flat-square" alt="Licença MIT" /></a>
   </p>
 
   <p>
@@ -204,6 +205,7 @@ O pipeline [`.github/workflows/ci.yml`](.github/workflows/ci.yml) valida automat
 
 ---
 
-## ⚖️ Privacidade e Aviso Legal
+## ⚖️ Privacidade, Aviso Legal e Licença
 
-Dados de saúde são **dados pessoais sensíveis** segundo a LGPD (Lei nº 13.709/2018). Em ambiente assistencial real, valide os fluxos operacionais com profissionais de saúde e com o encarregado de dados (DPO) da sua instituição.
+- **LGPD:** dados de saúde são **dados pessoais sensíveis** (Lei nº 13.709/2018). Em ambiente assistencial real, valide os fluxos operacionais com profissionais de saúde e com o encarregado de dados (DPO) da sua instituição.
+- **Licença:** distribuído sob a **[Licença MIT](LICENSE)**.
