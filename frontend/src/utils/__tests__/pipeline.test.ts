@@ -5,6 +5,7 @@ import { b64uDecode, b64uEncode, gunzip, gzip } from '../compression'
 import { buildPayload, validatePayload } from '../medicalPayload'
 import { encodePayload, splitFragments } from '../qrEncoder'
 import { progressOf, reassemble } from '../qrDecoder'
+import { verifyPayloadSignature } from '../signature'
 
 const fx = (n: string) => readFileSync(resolve(__dirname, '../../../../shared/fixtures', n), 'utf8')
 const person = JSON.parse(fx('sample_person.json'))
@@ -80,5 +81,15 @@ describe('ida e volta no frontend', () => {
     const fromHash = await reassemble([`#${qr}`])
     expect(fromUrl.payload).toEqual(payload)
     expect(fromHash.payload).toEqual(payload)
+  })
+  it('verifica assinatura Ed25519 gerada pelo Python (paridade cross-language)', async () => {
+    const signedFx = JSON.parse(fx('sample_signed_ed25519.json')) as {
+      public_key: string
+      payload: Record<string, unknown>
+      tampered_payload: Record<string, unknown>
+    }
+    expect(await verifyPayloadSignature(signedFx.payload, signedFx.public_key)).toBe('verified')
+    expect(await verifyPayloadSignature(signedFx.tampered_payload, signedFx.public_key)).toBe('invalid')
+    expect(await verifyPayloadSignature(payload as unknown as Record<string, unknown>, signedFx.public_key)).toBe('unsigned')
   })
 })

@@ -63,6 +63,21 @@ export default function AppLayout() {
     ? [...baseNav, { to: '/usuarios', label: 'Usuários', icon: Shield, end: true }]
     : baseNav
 
+  const onLogoutAll = async () => {
+    setSavingPwd(true)
+    try {
+      await Api.logoutAll()
+      toast.success('Todas as sessões foram encerradas.')
+      setPwdOpen(false)
+      logout()
+      navigate('/login')
+    } catch (err) {
+      toast.error(apiError(err))
+    } finally {
+      setSavingPwd(false)
+    }
+  }
+
   const onChangePassword = async (e: React.FormEvent) => {
     e.preventDefault()
     setSavingPwd(true)
@@ -269,6 +284,14 @@ export default function AppLayout() {
               <Button type="submit" disabled={savingPwd}>Salvar nova senha</Button>
             </div>
           </form>
+          <div className="mt-5 border-t border-border/70 pt-4">
+            <p className="mb-2 text-xs text-muted-foreground">
+              Deseja encerrar sua sessão em todos os aparelhos conectados?
+            </p>
+            <Button type="button" variant="outline" size="sm" className="min-h-10 w-full text-destructive" disabled={savingPwd} onClick={onLogoutAll}>
+              <LogOut className="size-4" />Sair de todos os dispositivos
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

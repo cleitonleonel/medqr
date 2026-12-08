@@ -102,6 +102,7 @@ export const Api = {
     http.get<Blob>(`/persons/${id}/export-json`, { params: { kind }, responseType: 'blob' }).then((r) => r.data),
   changePassword: (current_password: string, new_password: string) =>
     http.post('/auth/change-password', { current_password, new_password }),
+  logoutAll: () => http.post('/auth/logout-all'),
   register: (d: { full_name: string; email: string; username: string; password: string }) =>
     http.post<{ message: string; username: string; approval_status: string }>('/auth/register', d).then((r) => r.data),
   listUsers: () => http.get<UserItem[]>('/users').then((r) => r.data),
