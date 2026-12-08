@@ -1,3 +1,5 @@
+import re
+import secrets
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -13,6 +15,8 @@ from app.schemas.auth import (
     AuditLogList,
     AuditLogOut,
     ChangePasswordRequest,
+    GoogleLoginOut,
+    GoogleLoginRequest,
     LoginRequest,
     RegisterOut,
     RegisterRequest,
@@ -24,6 +28,7 @@ from app.schemas.auth import (
 )
 from app.services.audit_service import record_audit
 from app.services.email_service import send_welcome_email
+from app.services.google_auth import GoogleAuthError, verify_google_id_token
 from app.utils.deps import get_current_user, require_admin
 
 router = APIRouter(prefix="/api", tags=["auth"])
@@ -137,6 +142,85 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
         message="Solicitação enviada! Assim que um administrador aprovar, você receberá um e-mail de boas-vindas.",
         username=u.username,
         approval_status=u.approval_status,
+    )
+
+
+def _unique_username_from_email(db: Session, email: str) -> str:
+    local = re.sub(r"[^A-Za-z0-9_.-]+", ".", email.split("@", 1)[0]).strip(".-") or "usuario"
+    base = local[:48]
+    if len(base) < 3:
+        base = f"user.{base}"
+    candidate = base
+    n = 2
+    while db.query(User).filter(User.username == candidate).first():
+        candidate = f"{base[:56]}.{n}"
+        n += 1
+    return candidate
+
+
+@router.post("/auth/google", response_model=GoogleLoginOut)
+def login_with_google(body: GoogleLoginRequest, request: Request, db: Session = Depends(get_db)):
+    s = get_settings()
+    if not s.google_client_id or not s.google_client_id.strip():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Login com Google não está configurado.")
+    try:
+        claims = verify_google_id_token(body.credential, s.google_client_id.strip())
+    except GoogleAuthError as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from exc
+
+    email = str(claims["email"]).strip().lower()
+    full_name = str(claims.get("name") or "").strip()[:120] or None
+
+    user = db.query(User).filter(User.email == email).first()
+    if user:
+        if user.is_active and user.approval_status == "approved":
+            record_audit(db, "auth.login_google", "auth", user=user, request=request)
+            db.commit()
+            return GoogleLoginOut(
+                status="ok",
+                access_token=create_access_token(user.username, user.role, user.token_version),
+            )
+        if user.approval_status == "pending":
+            return GoogleLoginOut(
+                status="pending",
+                message="Seu cadastro com Google está aguardando aprovação do administrador. Você receberá um e-mail assim que for liberado.",
+            )
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Sua conta não está ativa ou não foi aprovada.")
+
+    uname = _unique_username_from_email(db, email)
+    auto = bool(s.google_auto_approve)
+    user = User(
+        username=uname,
+        full_name=full_name,
+        email=email,
+        password_hash=hash_password(secrets.token_urlsafe(32)),
+        role="operator",
+        is_active=auto,
+        approval_status="approved" if auto else "pending",
+    )
+    db.add(user)
+    db.flush()
+    record_audit(
+        db,
+        "user.register_google",
+        "user",
+        username=uname,
+        target_id=user.id,
+        request=request,
+        detail=f"approval_status={user.approval_status}",
+    )
+    db.commit()
+    db.refresh(user)
+
+    if auto:
+        send_welcome_email(to_email=email, full_name=full_name, username=uname)
+        return GoogleLoginOut(
+            status="ok",
+            access_token=create_access_token(user.username, user.role, user.token_version),
+        )
+    return GoogleLoginOut(
+        status="pending",
+        message="Solicitação recebida via Google! Assim que um administrador aprovar, você receberá um e-mail de boas-vindas.",
     )
 
 

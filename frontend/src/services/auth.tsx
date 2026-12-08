@@ -2,7 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { Api, getToken, setToken } from './api'
 
 interface User { id: number; username: string; role: string }
-interface Ctx { user: User | null; loading: boolean; offline: boolean; login: (u: string, p: string) => Promise<void>; logout: () => void }
+interface Ctx {
+  user: User | null
+  loading: boolean
+  offline: boolean
+  login: (u: string, p: string) => Promise<void>
+  loginWithToken: (token: string) => Promise<void>
+  logout: () => void
+}
 const AuthCtx = createContext<Ctx>(null!)
 export const useAuth = () => useContext(AuthCtx)
 
@@ -26,12 +33,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false))
   }, [])
 
-  const login = async (username: string, password: string) => {
-    const { access_token } = await Api.login(username, password)
+  const loginWithToken = useCallback(async (access_token: string) => {
     setToken(access_token)
     setOffline(false)
     setUser(await Api.me())
+  }, [])
+
+  const login = async (username: string, password: string) => {
+    const { access_token } = await Api.login(username, password)
+    await loginWithToken(access_token)
   }
 
-  return <AuthCtx.Provider value={{ user, loading, offline, login, logout }}>{children}</AuthCtx.Provider>
+  return <AuthCtx.Provider value={{ user, loading, offline, login, loginWithToken, logout }}>{children}</AuthCtx.Provider>
 }

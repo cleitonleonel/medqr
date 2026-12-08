@@ -14,7 +14,8 @@ http.interceptors.request.use((c) => {
 http.interceptors.response.use(
   (r) => r,
   (e: AxiosError) => {
-    if (e.response?.status === 401 && !e.config?.url?.includes('/auth/login')) {
+    const url = e.config?.url ?? ''
+    if (e.response?.status === 401 && !url.includes('/auth/login') && !url.includes('/auth/google')) {
       setToken(null)
       window.dispatchEvent(new Event('medqr:logout'))
     }
@@ -70,11 +71,21 @@ export interface AuditLogItem {
   target_type: string; target_id: string | null; ip: string | null; detail: string | null; created_at: string
 }
 
+export interface AuthConfig { google_enabled: boolean; google_client_id: string | null }
+export interface GoogleLoginOut {
+  status: 'ok' | 'pending'
+  access_token?: string | null
+  token_type?: string | null
+  message?: string | null
+}
+
 const blobPost = (url: string, o: QROptions) =>
   http.post<Blob>(url, o, { responseType: 'blob' }).then((r) => r.data).catch(async (e) => { throw await blobError(e) })
 
 export const Api = {
+  authConfig: () => http.get<AuthConfig>('/public/auth-config').then((r) => r.data),
   login: (username: string, password: string) => http.post<{ access_token: string }>('/auth/login', { username, password }).then((r) => r.data),
+  loginGoogle: (credential: string) => http.post<GoogleLoginOut>('/auth/google', { credential }).then((r) => r.data),
   me: () => http.get<{ id: number; username: string; role: string }>('/auth/me').then((r) => r.data),
   dashboard: () => http.get<Dashboard>('/stats/dashboard').then((r) => r.data),
   list: (params: Record<string, string | number | undefined>) =>

@@ -11,6 +11,14 @@ from app.services.signature_service import public_key_from_private
 router = APIRouter(prefix="/api/public", tags=["public"])
 
 
+@router.get("/auth-config")
+def get_auth_config():
+    """Informa ao frontend quais provedores públicos de autenticação estão ativos."""
+    s = get_settings()
+    cid = (s.google_client_id or "").strip() or None
+    return {"google_enabled": bool(cid), "google_client_id": cid}
+
+
 @router.get("/signing-key")
 def get_signing_key():
     """Retorna a chave pública Ed25519 do emissor para verificação offline de autenticidade."""

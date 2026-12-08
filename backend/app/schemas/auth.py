@@ -46,6 +46,17 @@ class TokenOut(BaseModel):
     token_type: str = "bearer"
 
 
+class GoogleLoginRequest(BaseModel):
+    credential: str = Field(min_length=20, max_length=4096)
+
+
+class GoogleLoginOut(BaseModel):
+    status: Literal["ok", "pending"]
+    access_token: str | None = None
+    token_type: str = "bearer"
+    message: str | None = None
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

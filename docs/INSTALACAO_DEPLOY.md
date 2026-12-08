@@ -67,6 +67,17 @@ CORS_ORIGINS=http://SEU_IP_OU_DOMINIO:8085
 ### HTTPS (obrigatório para câmera e WebCrypto no celular)
 Os navegadores só liberam `getUserMedia` (câmera) e `crypto.subtle` (WebCrypto para QR criptografado) em **HTTPS** ou `localhost`. Coloque um proxy reverso TLS na frente (ex.: Caddy, Traefik ou Nginx Proxy Manager) apontando para `http://127.0.0.1:${HTTP_PORT}` e configure `CORS_ORIGINS=https://medqr.seudominio.com`.
 
+### Login com Google (Opcional e 100% gratuito via GIS)
+Para exibir o botão **Entrar com Google** nas telas `/login` e `/cadastro`, crie um **ID do cliente OAuth 2.0 (Aplicativo da Web)** gratuito no Google Cloud Console com sua origem autorizada (ex.: `https://medqr.seudominio.com`) e adicione ao `.env`:
+
+```env
+GOOGLE_CLIENT_ID=SEU_CLIENT_ID.apps.googleusercontent.com
+GOOGLE_AUTO_APPROVE=false
+```
+
+- Com `GOOGLE_AUTO_APPROVE=false` (padrão), o primeiro login via Google cria uma solicitação pendente em `/usuarios` e o acesso é liberado após aprovação de um administrador (com envio do e-mail de boas-vindas).
+- Se `GOOGLE_CLIENT_ID` estiver vazio, o botão do Google permanece oculto automaticamente.
+
 ---
 
 ## 3. Suporte a Raspberry Pi / ARM 32-bit (`armv7l` / `armhf`)

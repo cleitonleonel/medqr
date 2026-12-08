@@ -2,6 +2,7 @@ import { FlaskConical, Loader2, Lock, ScanLine, ShieldCheck, WifiOff } from 'luc
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import { GoogleSignInButton } from '@/components/GoogleSignInButton'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -81,6 +82,7 @@ export default function Login() {
               {busy && <Loader2 className="animate-spin" />}Entrar
             </Button>
           </form>
+          <GoogleSignInButton mode="signin" />
           <p className="text-center text-sm text-muted-foreground">
             Ainda não tem conta?{' '}
             <Link to="/cadastro" className="font-semibold text-primary hover:underline">

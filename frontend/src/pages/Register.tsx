@@ -2,6 +2,7 @@ import { ArrowLeft, CheckCircle2, Loader2, MailCheck, UserPlus } from 'lucide-re
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import { GoogleSignInButton } from '@/components/GoogleSignInButton'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -77,7 +78,7 @@ export default function Register() {
                   <CheckCircle2 className="size-4 text-ok" />O que acontece agora?
                 </p>
                 <p className="mt-1">
-                  Nossa equipe revisará seu pedido e, assim que aprovado, você receberá o e-mail de boas-vindas em <strong>{email}</strong> com o passo a passo.
+                  Nossa equipe revisará seu pedido e, assim que aprovado, você receberá o e-mail de boas-vindas {email ? <>em <strong>{email}</strong></> : 'no seu e-mail cadastrado'} com o passo a passo.
                 </p>
               </div>
               <Button asChild className="w-full">
@@ -113,6 +114,7 @@ export default function Register() {
                   Enviar solicitação
                 </Button>
               </form>
+              <GoogleSignInButton mode="signup" onPending={setDone} />
               <div className="text-center text-sm text-muted-foreground">
                 Já tem acesso?{' '}
                 <Link to="/login" className="font-semibold text-primary hover:underline">

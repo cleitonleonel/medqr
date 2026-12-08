@@ -15,9 +15,12 @@ Todas as rotas da API são servidas sob o prefixo `/api` (via proxy Nginx em pro
 | Método | Rota | Acesso | Descrição |
 |---|---|---|---|
 | `POST` | `/api/auth/login` | Público (rate limit) | Autentica usuário/senha e retorna JWT (`access_token`). |
+| `POST` | `/api/auth/google` | Público (rate limit) | Valida ID Token do Google Identity Services (GIS). Se novo e `GOOGLE_AUTO_APPROVE=false`, cria solicitação `pending`; se aprovado, retorna JWT. |
 | `POST` | `/api/auth/register` | Público (rate limit) | Envia solicitação de cadastro (`approval_status=pending`) para aprovação do admin. |
+| `GET` | `/api/public/auth-config` | Público | Indica se o login com Google está habilitado (`google_enabled`, `google_client_id`). |
 | `GET` | `/api/auth/me` | Autenticado | Retorna dados do usuário autenticado (`id`, `username`, `role`). |
 | `POST` | `/api/auth/change-password` | Autenticado | Altera a senha do próprio usuário (exige senha atual e nova senha >= 10 chars). |
+| `POST` | `/api/auth/logout-all` | Autenticado | Revoga imediatamente todos os tokens JWT ativos do próprio usuário (`token_version`). |
 
 ---
 

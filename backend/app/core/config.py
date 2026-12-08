@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     signing_private_key: str | None = None
     signing_key_id: str = "v1"
 
+    # Login com Google opcional (Google Identity Services — apenas Client ID, gratuito)
+    google_client_id: str | None = None
+    google_auto_approve: bool = False
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
