@@ -137,28 +137,28 @@ export default function Reader() {
       {camera ? <Camera_ onText={addText} onStop={() => setCamera(false)} /> : (
         !needPass && (
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3.5 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => setCamera(true)}
-                className="group flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl bg-primary p-5 text-primary-foreground shadow-md transition-all hover:opacity-95 hover:shadow-lg active:scale-[0.99]"
+                className="group flex min-h-32 flex-col items-center justify-center gap-2 rounded-3xl bg-primary p-5 text-primary-foreground shadow-sm transition-all hover:brightness-105 hover:shadow-md active:scale-[0.99]"
               >
-                <span className="grid size-12 place-items-center rounded-xl bg-white/15 transition-transform group-hover:scale-105">
+                <span className="grid size-12 place-items-center rounded-2xl bg-white/15 transition-transform group-hover:scale-105">
                   <Camera className="size-6" />
                 </span>
                 <span className="font-display text-base font-bold">Usar a câmera</span>
-                <span className="text-xs opacity-80">Aponte para a carteira ou tela</span>
+                <span className="text-xs opacity-85">Aponte para a carteira ou tela</span>
               </button>
-              <label className="group flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-card p-5 text-center shadow-sm transition-all hover:border-accent hover:bg-muted/40">
+              <label className="group flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-input bg-card p-5 text-center transition-all hover:border-primary hover:bg-surface-low">
                 <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { onFiles(e.target.files); e.target.value = '' }} />
-                <span className="grid size-12 place-items-center rounded-xl bg-accent/15 text-accent transition-transform group-hover:scale-105">
+                <span className="grid size-12 place-items-center rounded-2xl bg-primary-container text-primary-onContainer transition-transform group-hover:scale-105">
                   <ImageUp className="size-6" />
                 </span>
                 <span className="font-display text-base font-bold">Enviar imagem</span>
                 <span className="text-xs text-muted-foreground">PNG, JPG ou foto da carteira</span>
               </label>
             </div>
-            <Card className="rounded-xl p-4 shadow-sm">
+            <Card className="p-5">
               <form onSubmit={onPasteSubmit} className="space-y-3">
                 <label htmlFor="mq1-paste" className="flex items-center gap-2 text-sm font-medium">
                   <ClipboardPaste className="size-4 text-muted-foreground" />
@@ -167,13 +167,12 @@ export default function Reader() {
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Input
                     id="mq1-paste"
-                    className="h-11"
                     placeholder="MQ1.G... ou https://.../ler#MQ1.G..."
                     value={pasted}
                     onChange={(e) => setPasted(e.target.value)}
                     autoComplete="off"
                   />
-                  <Button type="submit" variant="secondary" className="min-h-11 shrink-0" disabled={!pasted.trim()}>
+                  <Button type="submit" variant="tonal" className="shrink-0" disabled={!pasted.trim()}>
                     Decodificar
                   </Button>
                 </div>

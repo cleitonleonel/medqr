@@ -165,18 +165,18 @@ export default function PersonDetail() {
               </div>
               <div className="space-y-1.5">
                 <Label>Proteção</Label>
-                <label className="flex h-10 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 text-sm">
-                  <input type="checkbox" checked={encrypt} onChange={(e) => setEncrypt(e.target.checked)} className="size-4 accent-[hsl(var(--accent))]" />
+                <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-input bg-background/60 px-3.5 text-sm">
+                  <input type="checkbox" checked={encrypt} onChange={(e) => setEncrypt(e.target.checked)} className="size-4 accent-[hsl(var(--primary))]" />
                   <Lock className="size-4" />Criptografar (AES-256-GCM)
                 </label>
               </div>
             </div>
-            <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 py-2 text-sm">
-              <input type="checkbox" checked={embedUrl} onChange={(e) => setEmbedUrl(e.target.checked)} className="size-4 accent-[hsl(var(--accent))]" />
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-input bg-background/60 px-3.5 py-2 text-sm">
+              <input type="checkbox" checked={embedUrl} onChange={(e) => setEmbedUrl(e.target.checked)} className="size-4 accent-[hsl(var(--primary))]" />
               <Link2 className="size-4 shrink-0" />
               <span>Abrir pela câmera nativa (URL <code className="text-xs">#MQ1</code> — dados continuam locais no fragmento)</span>
             </label>
-            <div className="space-y-2 rounded-xl border border-border/70 bg-muted/35 p-3.5">
+            <div className="space-y-2 rounded-2xl border border-border/70 bg-surface-low p-4">
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Privacidade granular no QR Code</Label>
               <div className="grid gap-2 sm:grid-cols-2">
                 {[
@@ -190,7 +190,7 @@ export default function PersonDetail() {
                       type="checkbox"
                       checked={val as boolean}
                       onChange={(e) => (setter as (v: boolean) => void)(e.target.checked)}
-                      className="size-4 accent-[hsl(var(--accent))]"
+                      className="size-4 accent-[hsl(var(--primary))]"
                     />
                     {label as string}
                   </label>
@@ -199,21 +199,21 @@ export default function PersonDetail() {
               <p className="text-[11px] text-muted-foreground">Nome, tipo sanguíneo, alergias, condições e contatos de emergência são sempre incluídos.</p>
             </div>
             {encrypt ? (
-              <div className="space-y-2 rounded-md border border-accent/40 bg-accent/5 p-4">
+              <div className="space-y-2 rounded-2xl border border-primary/35 bg-primary-container/35 p-4">
                 <Label htmlFor="pass">Senha de leitura</Label>
                 <Input id="pass" type="password" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="Mínimo de 8 caracteres" />
                 <p className="text-xs text-muted-foreground">A senha não vai no QR Code nem é guardada pelo sistema. Quem for ler precisa conhecê-la (o leitor pede a senha, também offline). Se for perdida, não há como recuperar os dados.</p>
               </div>
             ) : (
-              <p className="flex items-start gap-2 rounded-md bg-destructive/10 p-3 text-xs text-destructive"><ShieldAlert className="mt-0.5 size-4 shrink-0" />Sem criptografia, qualquer pessoa que escanear este QR Code lê os dados médicos. Isso é o ideal em emergências, mas só imprima onde o acesso for aceitável.</p>
+              <p className="flex items-start gap-2 rounded-2xl bg-destructive/10 p-3.5 text-xs text-destructive"><ShieldAlert className="mt-0.5 size-4 shrink-0" />Sem criptografia, qualquer pessoa que escanear este QR Code lê os dados médicos. Isso é o ideal em emergências, mas só imprima onde o acesso for aceitável.</p>
             )}
             <div className="flex flex-wrap gap-2">
-              <Btn a="pdf" icon={<FileDown />}>Carteira PDF</Btn>
-              <Btn a="png" icon={<FileImage />}>Carteira PNG</Btn>
+              <Button disabled={busy !== null} onClick={() => run('qr')}>{busy === 'qr' ? <Loader2 className="animate-spin" /> : <QrCode />}Gerar QR Code</Button>
+              <Button variant="tonal" disabled={busy !== null} onClick={() => run('pdf')}>{busy === 'pdf' ? <Loader2 className="animate-spin" /> : <FileDown />}Carteira PDF</Button>
+              <Button variant="tonal" disabled={busy !== null} onClick={() => run('png')}>{busy === 'png' ? <Loader2 className="animate-spin" /> : <FileImage />}Carteira PNG</Button>
               <Btn a="lockscreen" icon={<Smartphone />}>Tela de bloqueio (9:16)</Btn>
               <Btn a="sticker" icon={<Sticker />}>Adesivo PNG</Btn>
               <Btn a="print" icon={<Printer />}>Imprimir</Btn>
-              <Button variant="accent" disabled={busy !== null} onClick={() => run('qr')}>{busy === 'qr' ? <Loader2 className="animate-spin" /> : <QrCode />}Gerar QR Code</Button>
             </div>
           </Card>
 

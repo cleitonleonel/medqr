@@ -84,19 +84,19 @@ export default function PersonForm() {
   if (loading) return <div className="grid place-items-center p-20"><Loader2 className="animate-spin text-muted-foreground" /></div>
 
   return (
-    <form onSubmit={handleSubmit(onSubmit, (er) => { setTab(tabOfError(er)); toast.error('Corrija os campos destacados.') })} className="rise grid gap-8 xl:grid-cols-[minmax(0,1fr)_24rem]" noValidate>
+    <form onSubmit={handleSubmit(onSubmit, (er) => { setTab(tabOfError(er)); toast.error('Corrija os campos destacados.') })} className="rise grid gap-7 xl:grid-cols-[minmax(0,1fr)_25rem]" noValidate>
       <div className="min-w-0 space-y-5">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-accent">
+              <span className="inline-flex items-center rounded-full bg-primary-container px-3 py-0.5 text-xs font-semibold text-primary-onContainer">
                 Etapa {idx + 1} de {TABS.length} · {TABS[idx].title}
-              </p>
-              <h1 className="mt-0.5 text-3xl font-bold">{editing ? 'Editar cadastro' : 'Novo cadastro'}</h1>
+              </span>
+              <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{editing ? 'Editar cadastro' : 'Novo cadastro'}</h1>
             </div>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-accent transition-all duration-300" style={{ width: `${((idx + 1) / TABS.length) * 100}%` }} />
+          <div className="h-1 w-full overflow-hidden rounded-full bg-surface-high">
+            <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${((idx + 1) / TABS.length) * 100}%` }} />
           </div>
         </div>
         <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
@@ -106,8 +106,8 @@ export default function PersonForm() {
               return (
                 <TabsTrigger key={t.id} value={t.id}>
                   <t.icon className="size-4 shrink-0" />
-                  <span>{t.label}</span>
-                  {count > 0 && <span className="ml-0.5 rounded-full bg-background/25 px-1.5 text-[11px] font-bold">{count}</span>}
+                  <span className="truncate">{t.label}</span>
+                  {count > 0 && <span className="ml-0.5 rounded-full bg-foreground/10 px-1.5 text-[11px] font-bold">{count}</span>}
                 </TabsTrigger>
               )
             })}
@@ -239,20 +239,20 @@ export default function PersonForm() {
       </div>
 
       <aside className="space-y-4 xl:sticky xl:top-6 xl:self-start">
-        <Card className="space-y-4 p-4">
-          <div className="flex items-center justify-between">
+        <Card className="space-y-4 p-5">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-semibold">Prévia da carteira</h2>
-            <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">CR80 · 85,6×54mm</span>
+            <span className="rounded-full bg-surface-high px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">CR80 · 85,6×54mm</span>
           </div>
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Frente</p>
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Frente</p>
             <CardFront data={merged} photoUrl={removePhoto ? null : photoUrl} />
           </div>
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Verso</p>
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Verso</p>
             <CardBack data={merged} qrUrl={preview.qrUrl} qrCount={preview.fragments || 1} />
           </div>
-          <div className="border-t pt-3">
+          <div className="border-t border-border/70 pt-3.5">
             <PayloadMeter p={preview} max={DEFAULT_MAX_CHARS} />
           </div>
         </Card>

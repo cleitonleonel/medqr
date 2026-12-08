@@ -26,34 +26,47 @@ export function MedicalView({ payload }: { payload: MedicalPayload }) {
   const lists = MEDICAL_LISTS.filter(([k]) => !['drug_allergies', 'food_allergies', 'drug_intolerances'].includes(k as string)).map(([k, label]) => [label, arr(m[k as string])] as const).filter(([, v]) => v.length)
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <div className="flex items-center gap-4 bg-primary p-5 text-primary-foreground">
+      <div className="overflow-hidden rounded-3xl border border-border/75 bg-card shadow-[0_2px_8px_rgba(0,0,0,0.05)]">
+        <div className="flex items-center gap-4 bg-[#14213D] p-5 text-white sm:p-6">
           <div className="min-w-0 flex-1">
             <h2 className="break-words text-2xl font-bold leading-tight">{p.name}</h2>
-            <p className="mt-1 text-sm opacity-80">
+            <p className="mt-1 text-sm text-white/80">
               {[p.birth_date ? `${fmtDate(p.birth_date)}${age !== null ? ` · ${age} anos` : ''}` : null, p.sex ? sexLabel[p.sex] ?? p.sex : null, [p.city, p.state].filter(Boolean).join('/') || null].filter(Boolean).join(' · ')}
             </p>
-            {p.phone && <a href={`tel:${p.phone}`} className="mt-1 inline-flex items-center gap-1.5 text-sm underline"><Phone className="size-3.5" />{p.phone}</a>}
+            {p.phone && (
+              <a href={`tel:${p.phone}`} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm font-medium text-white hover:bg-white/20">
+                <Phone className="size-3.5" />{p.phone}
+              </a>
+            )}
           </div>
-          <div className="grid size-20 shrink-0 place-items-center rounded-xl bg-destructive text-center text-destructive-foreground">
-            <div><Droplet className="mx-auto size-4 opacity-80" /><div className="text-2xl font-bold leading-none">{p.blood_type || '—'}</div></div>
+          <div className={`grid size-20 shrink-0 place-items-center rounded-2xl text-center ${p.blood_type ? 'bg-[#D62839] text-white shadow-sm' : 'border border-white/20 bg-white/10 text-white/75'}`}>
+            <div>
+              <Droplet className="mx-auto mb-0.5 size-4 opacity-85" />
+              <div className="text-2xl font-extrabold leading-none">{p.blood_type || '—'}</div>
+            </div>
           </div>
         </div>
         {allergies.length > 0 && (
-          <div className="flex items-start gap-3 border-t border-destructive/30 bg-destructive/10 p-4 text-destructive">
+          <div className="flex items-start gap-3 border-t border-destructive/25 bg-destructive/10 p-4 text-destructive sm:px-6">
             <ShieldAlert className="mt-0.5 size-5 shrink-0" />
-            <div><div className="text-sm font-semibold">Alergias e intolerâncias</div><div className="text-base font-medium">{allergies.join(' · ')}</div></div>
+            <div><div className="text-xs font-bold uppercase tracking-wider">Alergias e intolerâncias</div><div className="mt-0.5 text-base font-semibold">{allergies.join(' · ')}</div></div>
           </div>
         )}
       </div>
 
       {payload.emergency_contacts?.length ? (
         <Section icon={<Phone />} title="Contatos de emergência">
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid gap-2.5 sm:grid-cols-2">
             {payload.emergency_contacts.map((c, i) => (
-              <li key={i} className="rounded-md bg-muted p-3">
-                <div className="font-medium">{c.name}{c.relationship && <span className="font-normal text-muted-foreground"> · {c.relationship}</span>}</div>
-                {[c.phone, c.alt_phone].filter(Boolean).map((t) => <a key={t} href={`tel:${t}`} className="mr-3 inline-block text-lg font-semibold text-accent underline">{t}</a>)}
+              <li key={i} className="rounded-2xl border border-border/60 bg-surface-low p-3.5">
+                <div className="font-semibold">{c.name}{c.relationship && <span className="font-normal text-muted-foreground"> · {c.relationship}</span>}</div>
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  {[c.phone, c.alt_phone].filter(Boolean).map((t) => (
+                    <a key={t} href={`tel:${t}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-primary-container px-3.5 py-1 text-sm font-semibold text-primary-onContainer transition-opacity hover:opacity-90">
+                      <Phone className="size-3.5" />{t}
+                    </a>
+                  ))}
+                </div>
               </li>
             ))}
           </ul>

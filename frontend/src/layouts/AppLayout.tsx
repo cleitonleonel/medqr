@@ -67,61 +67,99 @@ export default function AppLayout() {
 
   const link = ({ isActive }: { isActive: boolean }) =>
     cn(
-      'flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all',
+      'flex min-h-12 items-center gap-3.5 rounded-full px-4 py-2.5 text-sm transition-colors',
       isActive
-        ? 'bg-accent/20 text-white ring-1 ring-accent/40 shadow-sm'
-        : 'text-sidebar-foreground/75 hover:bg-white/10 hover:text-white',
+        ? 'bg-primary-container font-semibold text-primary-onContainer'
+        : 'font-medium text-muted-foreground hover:bg-surface-high/70 hover:text-foreground',
     )
 
   return (
     <div className="min-h-screen md:pl-64">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-white/10 bg-sidebar p-4 text-sidebar-foreground md:flex">
-        <Logo className="mb-8 mt-2 px-2 text-white" />
-        <nav className="flex-1 space-y-1.5" aria-label="Principal">
-          {nav.map((n) => <NavLink key={n.to} to={n.to} end={n.end} className={link}><n.icon className="size-4 shrink-0" />{n.label}</NavLink>)}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/70 bg-surface-low px-3 py-4 text-foreground md:flex">
+        <div className="mb-6 flex items-center justify-between px-3 pt-1">
+          <Logo />
+        </div>
+        <nav className="flex-1 space-y-1" aria-label="Principal">
+          {nav.map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.end} className={link}>
+              <n.icon className="size-[18px] shrink-0" />
+              <span>{n.label}</span>
+            </NavLink>
+          ))}
         </nav>
-        <div className="space-y-1 border-t border-white/10 pt-4">
-          {!online && <p className="flex items-center gap-2 px-2 pb-1 text-xs text-amber-300"><WifiOff className="size-3.5" />Sem internet · leitor ativo</p>}
-          <button onClick={toggle} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 py-2 text-sm text-sidebar-foreground/75 transition-colors hover:bg-white/10 hover:text-white">
-            {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}{dark ? 'Tema claro' : 'Tema escuro'}
+        <div className="space-y-1 border-t border-border/70 pt-3">
+          {!online && (
+            <p className="mb-1 flex items-center gap-2 rounded-full bg-amber-500/15 px-3.5 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+              <WifiOff className="size-3.5 shrink-0" />Offline · leitor ativo
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={toggle}
+            className="flex min-h-11 w-full items-center gap-3.5 rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-high/70 hover:text-foreground"
+          >
+            {dark ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
+            <span>{dark ? 'Tema claro' : 'Tema escuro'}</span>
           </button>
-          <button onClick={() => setPwdOpen(true)} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 py-2 text-sm text-sidebar-foreground/75 transition-colors hover:bg-white/10 hover:text-white">
-            <KeyRound className="size-4" />Alterar senha
+          <button
+            type="button"
+            onClick={() => setPwdOpen(true)}
+            className="flex min-h-11 w-full items-center gap-3.5 rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-high/70 hover:text-foreground"
+          >
+            <KeyRound className="size-[18px]" />
+            <span>Alterar senha</span>
           </button>
-          <div className="mt-2 flex items-center justify-between rounded-xl bg-white/5 px-3 py-1.5 text-sm">
+          <div className="mt-2 flex items-center justify-between rounded-2xl border border-border/70 bg-card px-3 py-2 text-sm">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent/25 text-xs font-bold text-teal-200">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-container text-xs font-bold text-primary-onContainer">
                 {user?.username?.[0]?.toUpperCase() ?? 'U'}
               </span>
-              <span className="truncate font-medium text-white/90">{user?.username}</span>
+              <span className="truncate font-semibold">{user?.username}</span>
             </div>
-            <button aria-label="Sair" title="Sair" onClick={() => { logout(); navigate('/login') }} className="grid size-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"><LogOut className="size-4" /></button>
+            <button
+              type="button"
+              aria-label="Sair"
+              title="Sair"
+              onClick={() => { logout(); navigate('/login') }}
+              className="grid size-10 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface-high hover:text-foreground"
+            >
+              <LogOut className="size-4" />
+            </button>
           </div>
         </div>
       </aside>
 
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/10 bg-sidebar/95 px-4 py-2 text-white backdrop-blur md:hidden">
+      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border/70 bg-surface-low/95 px-4 text-foreground backdrop-blur md:hidden">
         <Logo />
-        <div className="flex items-center gap-1">
-          {!online && <WifiOff className="mr-1 size-4 text-amber-300" aria-label="Sem internet" />}
-          <button onClick={toggle} aria-label="Alternar tema" className="grid size-11 place-items-center rounded-md hover:bg-white/10">{dark ? <Sun className="size-4" /> : <Moon className="size-4" />}</button>
-          <button onClick={() => setPwdOpen(true)} aria-label="Alterar senha" className="grid size-11 place-items-center rounded-md hover:bg-white/10"><KeyRound className="size-4" /></button>
-          <button onClick={() => { logout(); navigate('/login') }} aria-label="Sair" className="grid size-11 place-items-center rounded-md hover:bg-white/10"><LogOut className="size-4" /></button>
+        <div className="flex items-center gap-0.5">
+          {!online && <WifiOff className="mr-1.5 size-4 text-amber-600 dark:text-amber-300" aria-label="Sem internet" />}
+          <button type="button" onClick={toggle} aria-label="Alternar tema" className="grid size-11 place-items-center rounded-full text-muted-foreground hover:bg-surface-high hover:text-foreground">{dark ? <Sun className="size-5" /> : <Moon className="size-5" />}</button>
+          <button type="button" onClick={() => setPwdOpen(true)} aria-label="Alterar senha" className="grid size-11 place-items-center rounded-full text-muted-foreground hover:bg-surface-high hover:text-foreground"><KeyRound className="size-5" /></button>
+          <button type="button" onClick={() => { logout(); navigate('/login') }} aria-label="Sair" className="grid size-11 place-items-center rounded-full text-muted-foreground hover:bg-surface-high hover:text-foreground"><LogOut className="size-5" /></button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 md:px-8 md:pb-10 md:pt-8"><Outlet /></main>
+      <main className="mx-auto max-w-6xl px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-8"><Outlet /></main>
 
       <nav
         className={cn(
-          'fixed inset-x-0 bottom-0 z-30 grid border-t bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur md:hidden',
+          'fixed inset-x-0 bottom-0 z-30 grid border-t border-border/75 bg-surface-low/95 px-1 pb-[env(safe-area-inset-bottom)] pt-1.5 backdrop-blur md:hidden',
           nav.length === 5 ? 'grid-cols-5' : 'grid-cols-4',
         )}
         aria-label="Principal (celular)"
       >
         {nav.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cn('flex min-h-12 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium', isActive ? 'text-accent' : 'text-muted-foreground')}>
-            <n.icon className="size-5" />{n.label.replace('Novo cadastro', 'Novo')}
+          <NavLink key={n.to} to={n.to} end={n.end} className="group flex min-h-14 flex-col items-center justify-center gap-1 pb-1.5 text-[11px] font-medium">
+            {({ isActive }) => (
+              <>
+                <span className={cn('grid h-8 w-14 place-items-center rounded-full transition-colors', isActive ? 'bg-primary-container text-primary-onContainer' : 'text-muted-foreground group-hover:bg-surface-high/60')}>
+                  <n.icon className="size-5" />
+                </span>
+                <span className={cn('truncate', isActive ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+                  {n.label.replace('Novo cadastro', 'Novo').replace('Ler QR Code', 'Leitor')}
+                </span>
+              </>
+            )}
           </NavLink>
         ))}
       </nav>

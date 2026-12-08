@@ -64,20 +64,20 @@ export default function People() {
         </Button>
       </div>
 
-      <Card className="grid gap-3 rounded-xl p-3.5 shadow-sm sm:grid-cols-[1fr_9.5rem_10.5rem]">
+      <Card className="grid gap-3 p-3.5 sm:grid-cols-[1fr_9.5rem_10.5rem]">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" />
-          <Input className="h-11 pl-9" placeholder="Buscar por nome..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar por nome" />
+          <Search className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-muted-foreground" />
+          <Input className="pl-10" placeholder="Buscar por nome..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar por nome" />
         </div>
-        <Select className="h-11" value={blood} onChange={(e) => setBlood(e.target.value)} aria-label="Filtrar por tipo sanguíneo">
+        <Select value={blood} onChange={(e) => setBlood(e.target.value)} aria-label="Filtrar por tipo sanguíneo">
           <option value="">Todo sangue</option>{['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((b) => <option key={b}>{b}</option>)}
         </Select>
-        <Select className="h-11" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filtrar por situação">
+        <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filtrar por situação">
           <option value="">Toda situação</option><option value="completo">Completo</option><option value="incompleto">Incompleto</option>
         </Select>
       </Card>
 
-      <Card className="overflow-hidden rounded-xl shadow-sm">
+      <Card className="overflow-hidden">
         {loading && !items.length ? (
           <div className="grid place-items-center p-12"><Loader2 className="animate-spin text-muted-foreground" /></div>
         ) : !items.length ? (
@@ -85,11 +85,11 @@ export default function People() {
             <p className="text-sm text-muted-foreground">Nenhum cadastro encontrado para os filtros aplicados.</p>
           </div>
         ) : (
-          <ul className="divide-y">
+          <ul className="divide-y divide-border/70">
             {items.map((p) => (
-              <li key={p.id} className="flex flex-col gap-3 p-4 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center">
+              <li key={p.id} className="flex flex-col gap-3 p-4 transition-colors hover:bg-surface-low sm:flex-row sm:items-center">
                 <Link to={`/pessoas/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3.5">
-                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 font-bold text-primary">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-container font-bold text-primary-onContainer">
                     {p.full_name[0]?.toUpperCase()}
                   </span>
                   <span className="min-w-0">
@@ -102,12 +102,12 @@ export default function People() {
                     {p.blood_type ? <Badge variant="blood">{p.blood_type}</Badge> : <Badge>Sem tipo</Badge>}
                     <Badge variant={p.status === 'completo' ? 'ok' : 'warn'}>{p.status === 'completo' ? 'Completo' : 'Incompleto'}</Badge>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <Button asChild size="icon" variant="ghost" className="size-11 sm:size-9" title="Visualizar"><Link to={`/pessoas/${p.id}`} aria-label={`Visualizar ${p.full_name}`}><Eye /></Link></Button>
-                    <Button asChild size="icon" variant="ghost" className="size-11 sm:size-9" title="Editar"><Link to={`/pessoas/${p.id}/editar`} aria-label={`Editar ${p.full_name}`}><Pencil /></Link></Button>
-                    <Button asChild size="icon" variant="ghost" className="size-11 sm:size-9" title="Gerar novamente a carteira"><Link to={`/pessoas/${p.id}#emitir`} aria-label={`Gerar novamente a carteira de ${p.full_name}`}><RefreshCw /></Link></Button>
-                    <Button size="icon" variant="ghost" className="size-11 sm:size-9" title="Exportar PDF" aria-label={`Exportar PDF de ${p.full_name}`} disabled={busyId === p.id} onClick={() => exportPdf(p)}>{busyId === p.id ? <Loader2 className="animate-spin" /> : <FileDown />}</Button>
-                    <Button size="icon" variant="ghost" className="size-11 text-destructive hover:text-destructive sm:size-9" title="Excluir" aria-label={`Excluir ${p.full_name}`} onClick={() => setDel(p)}><Trash2 /></Button>
+                  <div className="flex items-center gap-0.5">
+                    <Button asChild size="icon" variant="ghost" title="Visualizar"><Link to={`/pessoas/${p.id}`} aria-label={`Visualizar ${p.full_name}`}><Eye /></Link></Button>
+                    <Button asChild size="icon" variant="ghost" title="Editar"><Link to={`/pessoas/${p.id}/editar`} aria-label={`Editar ${p.full_name}`}><Pencil /></Link></Button>
+                    <Button asChild size="icon" variant="ghost" title="Gerar novamente a carteira"><Link to={`/pessoas/${p.id}#emitir`} aria-label={`Gerar novamente a carteira de ${p.full_name}`}><RefreshCw /></Link></Button>
+                    <Button size="icon" variant="ghost" title="Exportar PDF" aria-label={`Exportar PDF de ${p.full_name}`} disabled={busyId === p.id} onClick={() => exportPdf(p)}>{busyId === p.id ? <Loader2 className="animate-spin" /> : <FileDown />}</Button>
+                    <Button size="icon" variant="ghost" className="text-destructive hover:text-destructive" title="Excluir" aria-label={`Excluir ${p.full_name}`} onClick={() => setDel(p)}><Trash2 /></Button>
                   </div>
                 </div>
               </li>

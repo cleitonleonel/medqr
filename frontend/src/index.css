@@ -7,49 +7,59 @@
 @layer base {
   :root {
     color-scheme: light;
-    --background: 210 33% 97%;
-    --foreground: 222 47% 13%;
+    /* Material Design 3 — Light Tonal Palette (MedQR Clinical Teal + Navy + Emergency Red) */
+    --background: 210 25% 97%;
+    --foreground: 222 40% 13%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 13%;
-    --primary: 222 58% 18%;
+    --card-foreground: 222 40% 13%;
+    --surface-low: 210 24% 95%;
+    --surface-high: 210 20% 90%;
+    --primary: 173 77% 26%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 28% 93%;
-    --secondary-foreground: 222 47% 14%;
-    --muted: 210 26% 93%;
+    --primary-container: 172 52% 89%;
+    --on-primary-container: 174 82% 16%;
+    --secondary: 214 26% 91%;
+    --secondary-foreground: 222 40% 16%;
+    --muted: 210 22% 93%;
     --muted-foreground: 215 16% 42%;
-    --accent: 173 76% 28%;
+    --accent: 173 77% 26%;
     --accent-foreground: 0 0% 100%;
-    --destructive: 354 74% 48%;
+    --destructive: 354 76% 46%;
     --destructive-foreground: 0 0% 100%;
-    --border: 214 24% 87%;
-    --input: 214 22% 80%;
-    --ring: 173 76% 32%;
-    --sidebar: 222 56% 12%;
-    --sidebar-foreground: 210 30% 92%;
-    --ok: 158 76% 30%;
+    --border: 214 20% 86%;
+    --input: 214 18% 76%;
+    --ring: 173 77% 28%;
+    --sidebar: 210 24% 95%;
+    --sidebar-foreground: 222 40% 15%;
+    --ok: 158 76% 28%;
   }
   .dark {
     color-scheme: dark;
-    --background: 222 42% 8%;
-    --foreground: 210 28% 95%;
-    --card: 222 34% 12%;
-    --card-foreground: 210 28% 95%;
-    --primary: 173 60% 45%;
-    --primary-foreground: 222 47% 8%;
-    --secondary: 222 28% 18%;
-    --secondary-foreground: 210 25% 94%;
-    --muted: 222 28% 16%;
-    --muted-foreground: 215 16% 68%;
-    --accent: 173 60% 45%;
-    --accent-foreground: 222 47% 8%;
-    --destructive: 354 80% 60%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 222 24% 22%;
-    --input: 222 24% 28%;
-    --ring: 173 60% 50%;
-    --sidebar: 222 46% 6%;
-    --sidebar-foreground: 210 25% 90%;
-    --ok: 158 68% 48%;
+    /* Material Design 3 — Dark Tonal Palette */
+    --background: 222 28% 8%;
+    --foreground: 210 24% 93%;
+    --card: 222 24% 13%;
+    --card-foreground: 210 24% 93%;
+    --surface-low: 222 26% 10%;
+    --surface-high: 222 22% 18%;
+    --primary: 172 62% 48%;
+    --primary-foreground: 174 85% 10%;
+    --primary-container: 174 52% 20%;
+    --on-primary-container: 172 68% 85%;
+    --secondary: 222 22% 19%;
+    --secondary-foreground: 210 22% 92%;
+    --muted: 222 22% 16%;
+    --muted-foreground: 215 15% 68%;
+    --accent: 172 62% 48%;
+    --accent-foreground: 174 85% 10%;
+    --destructive: 354 82% 62%;
+    --destructive-foreground: 354 90% 12%;
+    --border: 222 18% 22%;
+    --input: 222 18% 30%;
+    --ring: 172 62% 52%;
+    --sidebar: 222 26% 10%;
+    --sidebar-foreground: 210 22% 90%;
+    --ok: 158 64% 48%;
   }
   * {
     @apply border-border;
@@ -57,8 +67,7 @@
     scrollbar-color: hsl(var(--border)) transparent;
   }
   body {
-    @apply bg-background text-foreground font-sans antialiased selection:bg-accent/20 selection:text-foreground;
-    background-image: radial-gradient(circle at 100% 0%, hsl(var(--accent) / 0.06), transparent 38%);
+    @apply bg-background text-foreground font-sans antialiased selection:bg-primary/20 selection:text-foreground;
   }
   h1, h2, h3 { @apply font-display tracking-tight; }
   :focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background; }

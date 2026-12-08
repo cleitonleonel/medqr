@@ -30,7 +30,7 @@ export default function Login() {
   }
   return (
     <div className="grid min-h-screen md:grid-cols-[1.15fr_1fr]">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-sidebar via-[#122646] to-[#0d4d4a] p-10 text-white md:flex lg:p-14">
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0F1B33] via-[#122646] to-[#0D4D4A] p-10 text-white md:flex lg:p-14">
         <div className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-teal-400/15 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -left-24 size-80 rounded-full bg-rose-500/15 blur-3xl" />
         <Logo className="relative z-10 text-white" />
