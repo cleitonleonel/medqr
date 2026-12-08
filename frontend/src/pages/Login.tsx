@@ -1,4 +1,4 @@
-import { Loader2, Lock, ScanLine, ShieldCheck, WifiOff } from 'lucide-react'
+import { FlaskConical, Loader2, Lock, ScanLine, ShieldCheck, WifiOff } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -91,9 +91,14 @@ export default function Login() {
             <div className="absolute inset-0 flex items-center"><span className="w-full border-t" /></div>
             <div className="relative flex justify-center text-xs uppercase"><span className="bg-card px-2 text-muted-foreground">Acesso rápido</span></div>
           </div>
-          <Button asChild variant="outline" className="h-11 w-full">
-            <Link to="/ler"><ScanLine />Ler QR Code sem entrar</Link>
-          </Button>
+          <div className="space-y-2.5">
+            <Button asChild variant="tonal" className="h-11 w-full">
+              <Link to="/demo"><FlaskConical />Experimentar sem cadastro (Sandbox)</Link>
+            </Button>
+            <Button asChild variant="outline" className="h-11 w-full">
+              <Link to="/ler"><ScanLine />Ler QR Code sem entrar</Link>
+            </Button>
+          </div>
         </Card>
       </div>
     </div>

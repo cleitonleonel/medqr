@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
 import PublicShell from '@/layouts/PublicShell'
 import Dashboard from '@/pages/Dashboard'
+import Demo from '@/pages/Demo'
 import Login from '@/pages/Login'
 import PersonDetail from '@/pages/PersonDetail'
 import PersonForm from '@/pages/PersonForm'
@@ -50,7 +51,10 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/cadastro" element={<Register />} />
         <Route element={<Chooser />}><Route path="/ler" element={<Reader />} /></Route>
-        <Route element={<PublicShell />}><Route path="/p/:token" element={<PublicProfile />} /></Route>
+        <Route element={<PublicShell />}>
+          <Route path="/demo" element={<Demo />} />
+          <Route path="/p/:token" element={<PublicProfile />} />
+        </Route>
         <Route element={<RequireAuth />}>
           <Route index element={<Dashboard />} />
           <Route path="/pessoas" element={<People />} />

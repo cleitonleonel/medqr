@@ -46,7 +46,7 @@ export default function Register() {
         <Logo className="relative z-10 text-white" />
         <div className="relative z-10 max-w-lg space-y-5">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-medium text-teal-200">
-            Solicitação de acesso · Pacientes e Profissionais
+            Para qualquer pessoa · Pacientes, Familiares e Profissionais
           </div>
           <h1 className="text-3xl font-extrabold leading-tight lg:text-4xl">
             Crie sua conta e receba a liberação por e-mail.
@@ -94,7 +94,7 @@ export default function Register() {
               <form onSubmit={onSubmit} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="reg-name">Nome completo</Label>
-                  <Input id="reg-name" required minLength={3} maxLength={120} placeholder="Ex.: Dra. Ana Paula Silva" value={fullName} onChange={(e) => setFullName(e.target.value)} autoFocus />
+                  <Input id="reg-name" required minLength={3} maxLength={120} placeholder="Ex.: Maria Clara Silva" value={fullName} onChange={(e) => setFullName(e.target.value)} autoFocus />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="reg-email">E-mail</Label>
