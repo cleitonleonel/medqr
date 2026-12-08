@@ -271,9 +271,9 @@ def _draw_center_logo(img, bg: tuple[int, int, int]) -> None:
 
     draw = ImageDraw.Draw(img)
     w, h = img.size
-    # Logo ocupa ~19% da imagem total — seguro com ECC Q (25% de redundância).
-    badge_size = int(min(w, h) * 0.19)
-    pad = max(4, int(badge_size * 0.14))
+    # Logo ocupa ~15% da imagem total — nítida e segura mesmo em QR Codes densos (ECC Q 25%).
+    badge_size = int(min(w, h) * 0.15)
+    pad = max(3, int(badge_size * 0.10))
     cx, cy = w // 2, h // 2
 
     # Moldura de respiro na cor de fundo
@@ -365,16 +365,15 @@ def render_qr_png(
             x0, y0 = mc * cell, mr * cell
             x1, y1 = x0 + cell - 1, y0 + cell - 1
             if v.style == "dots":
-                pad = max(1, int(cell * 0.08))
+                pad = max(1, int(cell * 0.05))
                 draw.ellipse([x0 + pad, y0 + pad, x1 - pad, y1 - pad], fill=color)
             elif v.style == "rounded":
-                pad = max(0, int(cell * 0.04))
-                draw.rounded_rectangle([x0 + pad, y0 + pad, x1 - pad, y1 - pad], radius=max(2, int(cell * 0.34)), fill=color)
+                draw.rounded_rectangle([x0, y0, x1, y1], radius=max(2, int(cell * 0.24)), fill=color)
             elif v.style == "classy":
                 # Estilo orgânico: módulo suavemente arredondado com cantos alternados
                 draw.rounded_rectangle(
                     [x0, y0, x1, y1],
-                    radius=max(2, int(cell * 0.45)),
+                    radius=max(2, int(cell * 0.36)),
                     corners=(True, False, True, False),
                     fill=color,
                 )

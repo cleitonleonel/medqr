@@ -169,13 +169,12 @@ export async function qrDataUrl(text: string, ecc: 'L' | 'M' | 'Q' = 'M', width 
       const x = (c + border) * cell
       const y = (r + border) * cell
       if (visual.style === 'dots') {
-        const rad = cell * 0.43
+        const rad = cell * 0.46
         ctx.beginPath(); ctx.arc(x + cell / 2, y + cell / 2, rad, 0, Math.PI * 2); ctx.fill()
       } else if (visual.style === 'rounded') {
-        const pad = cell * 0.04
-        roundRectPath(ctx, x + pad, y + pad, cell - pad * 2, cell - pad * 2, cell * 0.34); ctx.fill()
+        roundRectPath(ctx, x, y, cell, cell, cell * 0.24); ctx.fill()
       } else if (visual.style === 'classy') {
-        roundRectPath(ctx, x, y, cell, cell, cell * 0.45, true); ctx.fill()
+        roundRectPath(ctx, x, y, cell, cell, cell * 0.36, true); ctx.fill()
       } else {
         ctx.fillRect(x, y, cell, cell)
       }
@@ -183,8 +182,8 @@ export async function qrDataUrl(text: string, ecc: 'L' | 'M' | 'Q' = 'M', width 
   }
 
   if (visual.embedLogo) {
-    const badge = Math.round(dim * 0.19)
-    const pad = Math.max(4, Math.round(badge * 0.14))
+    const badge = Math.round(dim * 0.15)
+    const pad = Math.max(3, Math.round(badge * 0.10))
     const cx = dim / 2
     const cy = dim / 2
 

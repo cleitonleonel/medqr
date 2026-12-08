@@ -51,3 +51,29 @@ def test_qr_request_rejects_invalid_hex_colors():
     )
     assert valid.qr_fg_color == "#14213D"
     assert valid.qr_gradient_color == "#0F766E"
+
+
+def test_dense_styled_qr_inside_card_png_remains_decodable():
+    """Regressão: QR denso (~760 chars) com degradê + logo dentro da carteira PNG deve ser 100% legível."""
+    from app.services import card_data, image_service
+
+    dense_text = "MQ1.G.a1b2c3.1.1." + ("AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_" * 20)[:745]
+    png, _ = render_qr_png(
+        dense_text,
+        ecc="M",
+        visual=QRVisualOptions(
+            style="rounded",
+            eye_style="rounded",
+            fg_color="#14213D",
+            bg_color="#FFFFFF",
+            gradient_color="#0F766E",
+            embed_logo=True,
+        ),
+    )
+    sample_data = {
+        "personal": {"full_name": "Larissa Exemplo", "birth_date": "1989-08-30"},
+        "medical": {"blood_type": "O", "rh_factor": "+", "drug_allergies": ["Dipirona"]},
+        "emergency_contacts": [{"name": "Contato", "relationship": "Marido", "phone": "27999999999"}],
+    }
+    card_png = image_service.render_card_png(card_data.card_view(sample_data), None, [png])
+    assert decode_qr_image(card_png) == [dense_text]

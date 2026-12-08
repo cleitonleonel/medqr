@@ -30,6 +30,16 @@ export function saveBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
+/** Baixa um data URL (ex.: data:image/png;base64,...) sem usar fetch() — 100% compatível com CSP estrita. */
+export function saveDataUrl(dataUrl: string, filename: string) {
+  const [header, b64] = dataUrl.split(',', 2)
+  const mime = header.match(/data:([^;]+)/)?.[1] || 'application/octet-stream'
+  const bin = atob(b64)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  saveBlob(new Blob([bytes], { type: mime }), filename)
+}
+
 export function printBlob(blob: Blob) {
   const url = URL.createObjectURL(blob)
   const f = Object.assign(document.createElement('iframe'), { src: url })

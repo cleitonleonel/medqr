@@ -13,7 +13,7 @@ import { Input, Select } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { usePayloadPreview } from '@/hooks/usePayloadPreview'
-import { printBlob, saveBlob } from '@/lib/utils'
+import { printBlob, saveBlob, saveDataUrl } from '@/lib/utils'
 import { Api, apiError, tooLarge, type QROptions, type QRResult, type TooLarge } from '@/services/api'
 import type { PersonOut } from '@/types/medical'
 import { buildPayload } from '@/utils/medicalPayload'
@@ -278,7 +278,7 @@ export default function PersonDetail() {
                       <figure key={f.index} className="space-y-2 rounded-2xl border bg-white p-3.5 text-center text-black">
                         <img src={f.png_data_url} alt={`QR Code ${f.index} de ${f.total}`} className="mx-auto w-full max-w-[16rem]" style={{ imageRendering: 'pixelated' }} />
                         <figcaption className="text-xs">QR {f.index} de {f.total} · versão {f.version}</figcaption>
-                        <Button size="sm" variant="outline" className="bg-white text-black" onClick={() => fetch(f.png_data_url).then((r) => r.blob()).then((b) => saveBlob(b, `qr-${p.id}-${f.index}de${f.total}.png`))}><Download />Baixar PNG</Button>
+                        <Button size="sm" variant="outline" className="bg-white text-black" onClick={() => saveDataUrl(f.png_data_url, `qr-${p.id}-${f.index}de${f.total}.png`)}><Download />Baixar PNG</Button>
                       </figure>
                     ))}
                   </div>

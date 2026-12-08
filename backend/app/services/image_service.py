@@ -123,7 +123,7 @@ def render_back(v: CardView, qr_png: bytes | None, qr_total: int) -> Image.Image
     d.text((mm(3.5), mm(3.5)), "EM CASO DE EMERGÊNCIA", font=font(7.5, True), fill="white", anchor="lm")
     qs = mm(44)
     if qr_png and qr_total == 1:
-        q = Image.open(io.BytesIO(qr_png)).convert("RGB").resize((qs, qs), Image.NEAREST)
+        q = Image.open(io.BytesIO(qr_png)).convert("RGB").resize((qs, qs), Image.LANCZOS)
         img.paste(q, (mm(2), mm(8.5)))
     else:
         d.rectangle([mm(2), mm(8.5), mm(2) + qs, mm(8.5) + qs], outline=NAVY, width=3)
@@ -204,7 +204,7 @@ def render_lockscreen_png(v: CardView, qr_pngs: list[bytes]) -> bytes:
     qy = max(ay + 12, card_y + 465)
     d.rounded_rectangle([qx - 24, qy - 24, qx + qr_box + 24, qy + qr_box + 24], radius=32, fill="white")
     if qr_pngs and len(qr_pngs) == 1:
-        q = Image.open(io.BytesIO(qr_pngs[0])).convert("RGB").resize((qr_box, qr_box), Image.NEAREST)
+        q = Image.open(io.BytesIO(qr_pngs[0])).convert("RGB").resize((qr_box, qr_box), Image.LANCZOS)
         img.paste(q, (qx, qy))
     else:
         for i, line in enumerate(wrap(d, f"Ficha em {len(qr_pngs)} QR Codes. Use a folha completa.", font(8, True), qr_box - 40, 4)):
@@ -246,7 +246,7 @@ def render_sticker_png(v: CardView, qr_pngs: list[bytes]) -> bytes:
     qs = 370
     qx, qy = (S - qs) // 2, 110
     if qr_pngs and len(qr_pngs) == 1:
-        q = Image.open(io.BytesIO(qr_pngs[0])).convert("RGB").resize((qs, qs), Image.NEAREST)
+        q = Image.open(io.BytesIO(qr_pngs[0])).convert("RGB").resize((qs, qs), Image.LANCZOS)
         img.paste(q, (qx, qy))
     else:
         d.rounded_rectangle([qx, qy, qx + qs, qy + qs], radius=16, outline=NAVY, width=3)
