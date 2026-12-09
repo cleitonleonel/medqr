@@ -53,17 +53,17 @@ def gzip_decompress(data: bytes) -> bytes:
     return out
 
 
-def deflate_compress(data: bytes) -> bytes:
-    """Raw DEFLATE (RFC 1951, wbits=-15, nível 9) sem cabeçalho/rodapé GZIP (usado no MQ2)."""
-    co = zlib.compressobj(level=9, wbits=-15)
+def deflate_compress(data: bytes, *, zdict: bytes | None = None) -> bytes:
+    """Raw DEFLATE (RFC 1951, wbits=-15, nível 9) com dicionário opcional (MQ2 sem dict, MQ3 com zdict)."""
+    co = zlib.compressobj(level=9, wbits=-15, zdict=zdict) if zdict is not None else zlib.compressobj(level=9, wbits=-15)
     return co.compress(data) + co.flush()
 
 
-def deflate_decompress(data: bytes) -> bytes:
-    """Descompacta Raw DEFLATE com proteção contra deflate bomb."""
+def deflate_decompress(data: bytes, *, zdict: bytes | None = None) -> bytes:
+    """Descompacta Raw DEFLATE (com zdict opcional) e proteção contra deflate bomb."""
     if not data:
-        raise CompressionError("Conteúdo compactado vazio.")
-    d = zlib.decompressobj(wbits=-15)
+        raise CompressionError("Código da ficha médica vazio ou incompleto.")
+    d = zlib.decompressobj(wbits=-15, zdict=zdict) if zdict is not None else zlib.decompressobj(wbits=-15)
     try:
         out = d.decompress(data, MAX_DECOMPRESSED_BYTES + 1)
         if len(out) > MAX_DECOMPRESSED_BYTES or d.unconsumed_tail:
@@ -71,9 +71,9 @@ def deflate_decompress(data: bytes) -> bytes:
         tail = d.flush(MAX_DECOMPRESSED_BYTES + 1 - len(out))
         out += tail
     except zlib.error as e:
-        raise CompressionError("Conteúdo DEFLATE corrompido.") from e
+        raise CompressionError("Não foi possível ler os dados do QR Code (conteúdo corrompido).") from e
     if len(out) > MAX_DECOMPRESSED_BYTES or not d.eof:
-        raise CompressionError("Conteúdo compactado incompleto ou excede o limite permitido.")
+        raise CompressionError("Conteúdo da ficha incompleto ou excede o limite permitido.")
     return out
 
 
@@ -99,7 +99,7 @@ def b43_decode(text: str) -> bytes:
     """Decodifica texto Base43 validando alfabeto, comprimento e limites de 16/8 bits."""
     n = len(text)
     if n % 3 == 1:
-        raise CompressionError("Base43 inválido.")
+        raise CompressionError("Código da ficha médica inválido.")
     out = bytearray()
     for i in range(0, n, 3):
         rem = n - i
@@ -108,17 +108,17 @@ def b43_decode(text: str) -> bytes:
             b = _B43_INDEX[text[i + 1]]
             a = _B43_INDEX[text[i + 2]] if rem >= 3 else 0
         except KeyError as e:
-            raise CompressionError("Base43 inválido.") from e
+            raise CompressionError("Código da ficha médica inválido.") from e
         if rem >= 3:
             x = c + 43 * b + 1849 * a
             if x > 0xFFFF:
-                raise CompressionError("Base43 inválido.")
+                raise CompressionError("Código da ficha médica inválido.")
             out.append(x >> 8)
             out.append(x & 0xFF)
         else:
             x = c + 43 * b
             if x > 0xFF:
-                raise CompressionError("Base43 inválido.")
+                raise CompressionError("Código da ficha médica inválido.")
             out.append(x)
     return bytes(out)
 

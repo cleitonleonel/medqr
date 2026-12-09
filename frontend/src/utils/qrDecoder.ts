@@ -1,14 +1,15 @@
 import jsQR from 'jsqr'
 import { FormatError, b43Decode, b64uDecode, fromUtf8, gunzip, rawInflate, utf8 } from './compression'
 import { decrypt, sha256Hex } from './crypto'
-import { expandKeys, validatePayload } from './medicalPayload'
+import { expandKeys, expandMq3Payload, validatePayload } from './medicalPayload'
+import { MQ3_ZDICT } from './mq3Dict'
 import type { MedicalPayload } from '@/types/medical'
 import type { EnvelopeVersion, Mode } from './qrEncoder'
 import { verifyPayloadSignature, type SignatureStatus } from './signature'
 
 export interface Fragment { version: EnvelopeVersion; mode: Mode; gid: string; idx: number; total: number; chunk: string }
 
-/** Extrai o envelope MQ1/MQ2 de texto puro, #MQ... ou URL https://.../ler#MQ... */
+/** Extrai o envelope MQ1/MQ2/MQ3 de texto puro, #MQ... ou URL https://.../ler#MQ... */
 export function extractEnvelope(text: string): string {
   const s = text.trim()
   const hashIdx = s.indexOf('#')
@@ -22,8 +23,10 @@ export function extractEnvelope(text: string): string {
 export function parseFragment(text: string): Fragment {
   const parts = extractEnvelope(text).split('.')
   if (parts.length < 6 || !parts[0].startsWith('MQ')) throw new FormatError('Este QR Code não é uma identificação médica MedQR.')
-  if (parts[0] !== 'MQ1' && parts[0] !== 'MQ2') throw new FormatError(`Versão de envelope não suportada: ${parts[0]}.`)
-  const version: EnvelopeVersion = parts[0] === 'MQ2' ? 2 : 1
+  if (parts[0] !== 'MQ1' && parts[0] !== 'MQ2' && parts[0] !== 'MQ3') {
+    throw new FormatError(`Versão de envelope não suportada: ${parts[0]}.`)
+  }
+  const version: EnvelopeVersion = parts[0] === 'MQ3' ? 3 : parts[0] === 'MQ2' ? 2 : 1
   const [, mode, gid, i, n] = parts
   const chunk = parts.slice(5).join('.')
   if (mode !== 'G' && mode !== 'E') throw new FormatError('Modo de codificação desconhecido.')
@@ -56,14 +59,15 @@ export async function reassemble(
   if (missing.length) throw new FormatError(`Faltam fragmentos: ${missing.join(', ')} de ${prog.total}.`)
   const body = Array.from({ length: prog.total }, (_, i) => byIdx.get(i + 1)).join('')
   const rawGid = (await sha256Hex(`${prog.mode}.${body}`)).slice(0, 6)
-  const expectedGid = prog.version === 2 ? rawGid.toUpperCase() : rawGid
+  const expectedGid = prog.version >= 2 ? rawGid.toUpperCase() : rawGid
   if (expectedGid !== prog.gid) throw new FormatError('Dados corrompidos: a verificação de integridade falhou.')
-  let blob = prog.version === 2 ? b43Decode(body) : b64uDecode(body)
+  let blob = prog.version >= 2 ? b43Decode(body) : b64uDecode(body)
   if (prog.mode === 'E') {
     if (!passphrase) throw new FormatError('Este QR Code é criptografado: informe a senha.')
     blob = await decrypt(blob, passphrase, utf8(`MQ${prog.version}.E`))
   }
-  const inflated = prog.version === 2 ? rawInflate(blob) : gunzip(blob)
+  const inflated =
+    prog.version === 3 ? rawInflate(blob, MQ3_ZDICT) : prog.version === 2 ? rawInflate(blob) : gunzip(blob)
   let obj: unknown
   try {
     obj = JSON.parse(fromUtf8(inflated))
@@ -71,7 +75,8 @@ export async function reassemble(
     if (e instanceof FormatError) throw e
     throw new FormatError('Conteúdo descompactado não é JSON válido.')
   }
-  if (prog.version === 2) obj = expandKeys(obj)
+  if (prog.version === 3) obj = expandMq3Payload(obj)
+  else if (prog.version === 2) obj = expandKeys(obj)
   const validated = validatePayload(obj)
   const signatureStatus =
     obj && typeof obj === 'object'

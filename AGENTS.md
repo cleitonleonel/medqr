@@ -16,12 +16,13 @@ Estas diretrizes aplicam-se a todas as sessões de IA que operarem neste reposit
    - **Backend em SQLite limpo + integridade de workflows:** `poetry run pytest -q` (usa banco temporário, valida `backend/tests/test_workflows.py` e não depende de `medqr.db` local).
    - **Backend em PostgreSQL 16 (quando disponível ou no CI):** validar a suíte completa contra um banco temporário PostgreSQL confirmando `engine.dialect.name == "postgresql"` e removendo o banco ao final.
    - **Frontend & Paridade Python ⇄ TypeScript:** `cd frontend && npm test && npm run typecheck && npm run build` (valida decodificação das fixtures em `shared/fixtures/`).
-3. **Atualizar `README.md` e `docs/`** sempre que a mudança impactar funcionalidades, rotas da API, variáveis de ambiente, deploy ou o protocolo `MQ1`.
+3. **Checagem obrigatória de linguagem *user-friendly* (UI e mensagens de erro):** antes de todo commit e ao rodar os testes, auditar rótulos, botões, tooltips e mensagens de erro exibíveis ao usuário final (frontend e backend) para garantir **zero jargão técnico** (`payload`, `GZIP`, `DEFLATE`, `Base43`, `Base64`, `zdict`, `ECC`, `MQ1`/`MQ2`/`MQ3`, `AES-256-GCM`), usando sempre linguagem natural do domínio de saúde/prontuário.
+4. **Atualizar `README.md` e `docs/`** sempre que a mudança impactar funcionalidades, rotas da API, variáveis de ambiente, deploy ou os protocolos `MQ3`/`MQ2`/`MQ1`.
 
-## 3. Arquitetura, Privacidade (LGPD) e Protocolo QR Offline (`MQ1`)
+## 3. Arquitetura, Privacidade (LGPD) e Protocolo QR Offline (`MQ3` / `MQ2` / `MQ1`)
 - **Minimização de dados no QR:** CPF, endereço e foto **nunca** entram no payload do QR Code (`build_payload`).
 - **Logs sem conteúdo médico:** nunca registrar nome completo, alergias, doenças, medicações ou CPF em logs de aplicação ou na tabela `audit_logs`. Registrar apenas IDs, ação, ator e metadados neutros.
-- **Paridade Python ⇄ TypeScript:** qualquer mudança no formato `MQ1`, GZIP, AES-256-GCM ou schema `medical_id` v1 exige atualização sincronizada em `backend/app/services/`, `frontend/src/utils/`, `shared/schema/medical_id.v1.schema.json`, `shared/fixtures/` e `docs/FORMATO_QR.md`.
+- **Paridade Python ⇄ TypeScript:** qualquer mudança nos formatos `MQ3`/`MQ2`/`MQ1`, Raw DEFLATE/`zdict`, GZIP, Base43/Base64URL, AES-256-GCM ou schema `medical_id` v1 exige atualização sincronizada em `backend/app/services/`, `frontend/src/utils/`, `shared/schema/` (`medical_id.v1.schema.json`, `mq2_keymap.v1.json`, `mq3_zdict.v1.txt`), `shared/fixtures/` e `docs/FORMATO_QR.md`. O arquivo `shared/schema/mq3_zdict.v1.txt` é imutável após emissão (evoluções exigem nova versão de envelope).
 - **Segredos e `.env`:** nunca comitar `.env`, `SECRET_KEY`, senhas ou backups de banco. Em produção (`ENVIRONMENT=production`), `SECRET_KEY` (>= 32 chars) é obrigatória e Swagger/ReDoc ficam desabilitados.
 - **PWA Offline:** o Service Worker cacheia exclusivamente o *app shell*; respostas `/api/*` (dados médicos) **nunca** entram no cache.
 - **Paridade SQLite × PostgreSQL:** `PRAGMA foreign_keys=ON` deve permanecer ativo no SQLite para refletir `ondelete="CASCADE"` do PostgreSQL.

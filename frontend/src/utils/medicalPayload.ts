@@ -108,7 +108,7 @@ export function compactKeys<T>(obj: T): T {
   return out as T
 }
 
-/** Restaura chaves curtas (MQ2) para os nomes completos do schema medical_id, preservando chaves desconhecidas. */
+/** Restaura chaves curtas (MQ2/MQ3) para os nomes completos do schema medical_id, preservando chaves desconhecidas. */
 export function expandKeys<T>(obj: T): T {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj
   const rootRev = MQ2_REVERSE_KEY_MAP.root
@@ -121,6 +121,52 @@ export function expandKeys<T>(obj: T): T {
     out[fullK] = restored
   }
   return out as T
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const COMPACT_DATE_RE = /^\d{8}$/
+const ORGAN_DONOR_TO_INT: Record<string, number> = { nao_informado: 0, sim: 1, nao: 2 }
+const INT_TO_ORGAN_DONOR: Record<number, string> = { 0: 'nao_informado', 1: 'sim', 2: 'nao' }
+
+/** Compacta chaves + normalizações 100% reversíveis do MQ3 (datas ISO, organ_donor e type padrão implícito). */
+export function compactMq3Payload(payload: MedicalPayload): Record<string, unknown> {
+  const c = { ...(compactKeys(payload) as unknown as Record<string, unknown>) }
+  if (c.t === PAYLOAD_TYPE) delete c.t
+  if (typeof c.i === 'string' && ISO_DATE_RE.test(c.i)) c.i = c.i.replace(/-/g, '')
+  if (c.p && typeof c.p === 'object' && !Array.isArray(c.p)) {
+    const p = { ...(c.p as Record<string, unknown>) }
+    if (typeof p.b === 'string' && ISO_DATE_RE.test(p.b)) p.b = p.b.replace(/-/g, '')
+    c.p = p
+  }
+  if (c.m && typeof c.m === 'object' && !Array.isArray(c.m)) {
+    const m = { ...(c.m as Record<string, unknown>) }
+    if (typeof m.od === 'string' && m.od in ORGAN_DONOR_TO_INT) m.od = ORGAN_DONOR_TO_INT[m.od]
+    c.m = m
+  }
+  return c
+}
+
+/** Reverte normalizações do MQ3 e restaura chaves completas (100% lossless para assinatura Ed25519). */
+export function expandMq3Payload(obj: unknown): unknown {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj
+  const c = { ...(obj as Record<string, unknown>) }
+  if (!('t' in c) && !('type' in c)) c.t = PAYLOAD_TYPE
+  if (typeof c.i === 'string' && COMPACT_DATE_RE.test(c.i)) {
+    c.i = `${c.i.slice(0, 4)}-${c.i.slice(4, 6)}-${c.i.slice(6, 8)}`
+  }
+  if (c.p && typeof c.p === 'object' && !Array.isArray(c.p)) {
+    const p = { ...(c.p as Record<string, unknown>) }
+    if (typeof p.b === 'string' && COMPACT_DATE_RE.test(p.b)) {
+      p.b = `${p.b.slice(0, 4)}-${p.b.slice(4, 6)}-${p.b.slice(6, 8)}`
+    }
+    c.p = p
+  }
+  if (c.m && typeof c.m === 'object' && !Array.isArray(c.m)) {
+    const m = { ...(c.m as Record<string, unknown>) }
+    if (typeof m.od === 'number' && m.od in INT_TO_ORGAN_DONOR) m.od = INT_TO_ORGAN_DONOR[m.od]
+    c.m = m
+  }
+  return expandKeys(c)
 }
 const MEDICAL_KEYS = [
   'drug_allergies', 'food_allergies', 'drug_intolerances', 'chronic_diseases', 'neurological_conditions',

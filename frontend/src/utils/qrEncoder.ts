@@ -1,12 +1,13 @@
 import QRCode from 'qrcode'
 import { b43Encode, b64uEncode, gzip, rawDeflate, utf8 } from './compression'
 import { encrypt, sha256Hex } from './crypto'
-import { compactKeys } from './medicalPayload'
+import { compactKeys, compactMq3Payload } from './medicalPayload'
+import { MQ3_ZDICT } from './mq3Dict'
 import type { MedicalPayload } from '@/types/medical'
 
-export type EnvelopeVersion = 1 | 2
-export const DEFAULT_ENVELOPE_VERSION: EnvelopeVersion = 2
-export const FORMAT_PREFIX = 'MQ2'
+export type EnvelopeVersion = 1 | 2 | 3
+export const DEFAULT_ENVELOPE_VERSION: EnvelopeVersion = 3
+export const FORMAT_PREFIX = 'MQ3'
 /** Limite de caracteres por QR Code (igual ao QR_MAX_CHARS do backend). */
 export const DEFAULT_MAX_CHARS = 900
 /** Limite máximo de caracteres por QR para manter a logo central com leitura rápida. */
@@ -21,6 +22,15 @@ export async function encodePayload(
   version: EnvelopeVersion = DEFAULT_ENVELOPE_VERSION,
 ): Promise<Encoded> {
   const rawFull = utf8(JSON.stringify(payload))
+  if (version === 3) {
+    const wire = utf8(JSON.stringify(compactMq3Payload(payload)))
+    const compressed = rawDeflate(wire, MQ3_ZDICT)
+    if (passphrase) {
+      const blob = await encrypt(compressed, passphrase, utf8('MQ3.E'))
+      return { version: 3, mode: 'E', body: b43Encode(blob), rawBytes: rawFull.length, gzipBytes: compressed.length }
+    }
+    return { version: 3, mode: 'G', body: b43Encode(compressed), rawBytes: rawFull.length, gzipBytes: compressed.length }
+  }
   if (version === 2) {
     const wire = utf8(JSON.stringify(compactKeys(payload)))
     const compressed = rawDeflate(wire)
@@ -49,7 +59,7 @@ export const payloadChars = (e: Encoded, readerUrl?: string | null) =>
 
 export async function splitFragments(e: Encoded, maxChars = DEFAULT_MAX_CHARS, readerUrl?: string | null): Promise<string[]> {
   const rawGid = (await sha256Hex(`${e.mode}.${e.body}`)).slice(0, 6)
-  const gid = e.version === 2 ? rawGid.toUpperCase() : rawGid
+  const gid = e.version >= 2 ? rawGid.toUpperCase() : rawGid
   const prefix = urlPrefix(readerUrl)
   const single = prefix + header(e.version, e.mode, gid, 1, 1) + e.body
   if (single.length <= maxChars) return [single]

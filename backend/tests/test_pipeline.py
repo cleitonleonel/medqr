@@ -70,6 +70,18 @@ def test_mq2_keymap_matches_shared_schema_and_is_bijective():
         assert set(mapping.keys()).isdisjoint(set(mapping.values())), f"sobreposição na seção {section}"
 
 
+def test_mq3_zdict_matches_shared_file_and_fits_deflate_window():
+    import hashlib
+    from pathlib import Path
+
+    from app.services.mq3_dict import MQ3_ZDICT, MQ3_ZDICT_SHA256
+
+    disk_bytes = Path("shared/schema/mq3_zdict.v1.txt").read_bytes()
+    assert len(disk_bytes) <= 32_768
+    assert MQ3_ZDICT == disk_bytes
+    assert hashlib.sha256(MQ3_ZDICT).hexdigest() == MQ3_ZDICT_SHA256
+
+
 def test_payload_excludes_cpf_address_photo_and_empty_fields():
     d = {**SAMPLE, "personal": {**SAMPLE["personal"], "cpf": "52998224725", "address": "Rua X"}}
     p = q.build_payload(d, FIXED)
@@ -81,22 +93,25 @@ def test_payload_excludes_cpf_address_photo_and_empty_fields():
 
 def test_full_roundtrip_through_qr_image():
     s = q.build_qr_set(SAMPLE, passphrase=None, allow_fragments=False, ecc="M", max_chars=900, issued_at=FIXED)
-    assert len(s.texts) == 1 and s.texts[0].startswith("MQ2.G.")
+    assert len(s.texts) == 1 and s.texts[0].startswith("MQ3.G.")
     texts = q.decode_qr_image(s.pngs[0])
     payload, warnings = q.reassemble(texts)
     assert payload == q.build_payload(SAMPLE, FIXED) and warnings == []
     assert payload["additional_info"].endswith("日本語") and payload["person"]["name"] == "José da Conceição Ñandú"
 
-    # MQ2 produz matriz menor (versão QR inferior) que MQ1 para o mesmo payload
+    # MQ3 < MQ2 < MQ1 em densidade/versão de QR Code para o mesmo payload
+    s_v2 = q.build_qr_set(SAMPLE, passphrase=None, allow_fragments=False, ecc="M", max_chars=900, issued_at=FIXED, protocol_version=2)
     s_v1 = q.build_qr_set(SAMPLE, passphrase=None, allow_fragments=False, ecc="M", max_chars=900, issued_at=FIXED, protocol_version=1)
+    assert s_v2.texts[0].startswith("MQ2.G.")
     assert s_v1.texts[0].startswith("MQ1.G.")
-    assert s.versions[0] < s_v1.versions[0]
+    assert s.versions[0] < s_v2.versions[0] < s_v1.versions[0]
+    assert q.reassemble(q.decode_qr_image(s_v2.pngs[0]))[0] == payload
     assert q.reassemble(q.decode_qr_image(s_v1.pngs[0]))[0] == payload
 
 
 def test_encrypted_roundtrip_and_wrong_password():
     s = q.build_qr_set(SAMPLE, passphrase="senha-forte-1", allow_fragments=False, ecc="M", max_chars=900, issued_at=FIXED)
-    assert s.encrypted and s.texts[0].startswith("MQ2.E.")
+    assert s.encrypted and s.texts[0].startswith("MQ3.E.")
     texts = q.decode_qr_image(s.pngs[0])
     assert q.reassemble(texts, "senha-forte-1")[0] == q.build_payload(SAMPLE, FIXED)
     with pytest.raises(crypto_service.DecryptionError):
@@ -106,28 +121,37 @@ def test_encrypted_roundtrip_and_wrong_password():
     assert "senha-forte-1" not in s.texts[0]
 
 
-def test_mq1_legacy_fixtures_remain_readable():
+def test_mq1_and_mq2_legacy_fixtures_remain_readable():
     from pathlib import Path
 
     fx = Path("shared/fixtures")
     expected = json.loads((fx / "sample_payload.json").read_text(encoding="utf-8"))
-    assert q.reassemble([(fx / "sample_qr.txt").read_text(encoding="utf-8")])[0] == expected
-    assert q.reassemble([(fx / "sample_qr_encrypted.txt").read_text(encoding="utf-8")], "senha-forte-1")[0] == expected
-    frags = json.loads((fx / "sample_qr_fragments.json").read_text(encoding="utf-8"))
-    assert len(q.reassemble(list(reversed(frags)))[0]["medical"]["surgeries"]) == 40
+    for plain, crypt, frag_file in [
+        ("sample_qr.txt", "sample_qr_encrypted.txt", "sample_qr_fragments.json"),
+        ("sample_qr_mq2.txt", "sample_qr_mq2_encrypted.txt", "sample_qr_mq2_fragments.json"),
+        ("sample_qr_mq3.txt", "sample_qr_mq3_encrypted.txt", "sample_qr_mq3_fragments.json"),
+    ]:
+        assert q.reassemble([(fx / plain).read_text(encoding="utf-8")])[0] == expected
+        assert q.reassemble([(fx / crypt).read_text(encoding="utf-8")], "senha-forte-1")[0] == expected
+        frags = json.loads((fx / frag_file).read_text(encoding="utf-8"))
+        assert len(q.reassemble(list(reversed(frags)))[0]["medical"]["surgeries"]) == 40
 
 
-def test_mq2_preserves_ed25519_signature_and_unknown_fields():
+def test_mq2_and_mq3_preserve_ed25519_signature_and_unknown_fields():
     from app.services.signature_service import generate_ed25519_keypair, sign_payload, verify_payload_signature
 
     priv, pub = generate_ed25519_keypair()
-    base = {**q.build_payload(SAMPLE, FIXED), "future_field": {"k": 1}}
+    sample_with_donor = {**SAMPLE, "medical": {**SAMPLE["medical"], "organ_donor": "sim"}}
+    base = {**q.build_payload(sample_with_donor, FIXED), "future_field": {"k": 1}}
     signed = sign_payload(base, priv_b64u=priv)
-    enc = q.encode_payload(signed, version=2)
-    texts = q.split_fragments(enc, 900)
-    decoded, _ = q.reassemble(texts)
-    assert decoded["future_field"] == {"k": 1}
-    assert verify_payload_signature(decoded, pub_b64u=pub) == "verified"
+    for ver in (2, 3):
+        enc = q.encode_payload(signed, version=ver)
+        texts = q.split_fragments(enc, 900)
+        decoded, _ = q.reassemble(texts)
+        assert decoded == signed
+        assert decoded["future_field"] == {"k": 1}
+        assert decoded["medical"]["organ_donor"] == "sim"
+        assert verify_payload_signature(decoded, pub_b64u=pub) == "verified"
 
 
 def _big():

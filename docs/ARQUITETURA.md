@@ -29,16 +29,16 @@ flowchart LR
 
 ---
 
-## Fluxo do Protocolo Offline (`MQ2` padrão · `MQ1` legado)
+## Fluxo do Protocolo Offline (`MQ3` padrão · `MQ2`/`MQ1` legados)
 
 ```mermaid
 flowchart TD
   Form["Cadastro Médico (PersonData)"] --> Minimize["Minimização LGPD (remove CPF, endereço, foto e campos vazios)"]
   Minimize --> JSON["JSON medical_id v1 (+ _sig Ed25519 opcional)"]
-  JSON --> Compact["Compactação de chaves (mq2_keymap.v1.json) + Raw DEFLATE nível 9"]
+  JSON --> Compact["Compactação de chaves + normalização reversível + Raw DEFLATE c/ zdict PT-BR"]
   Compact --> Enc{"Criptografar?"}
-  Enc -->|Não| B43G["Base43 Alfanumérico → MQ2.G.GID.idx.total.dados"]
-  Enc -->|Sim| AES["PBKDF2 (200k) + AES-256-GCM → MQ2.E.GID.idx.total.dados"]
+  Enc -->|Não| B43G["Base43 Alfanumérico → MQ3.G.GID.idx.total.dados"]
+  Enc -->|Sim| AES["PBKDF2 (200k) + AES-256-GCM → MQ3.E.GID.idx.total.dados"]
   B43G --> Split["Fragmentação se > QR_MAX_CHARS (900)"]
   AES --> Split
   Split --> QR["QR Code PNG / Carteira CR80 PDF / Lockscreen 9:16 / Adesivo"]
@@ -48,14 +48,15 @@ flowchart TD
 
 ## Paridade Python ⇄ TypeScript
 
-Toda alteração nos protocolos `MQ2`/`MQ1`, na compressão Raw DEFLATE/GZIP, na codificação Base43/Base64URL, na criptografia AES-256-GCM ou no schema `medical_id` v1 é validada por fixtures compartilhadas em `shared/fixtures/`, pelo mapa `shared/schema/mq2_keymap.v1.json` e pelo JSON Schema em `shared/schema/medical_id.v1.schema.json`:
+Toda alteração nos protocolos `MQ3`/`MQ2`/`MQ1`, na compressão Raw DEFLATE (com/sem `zdict`) / GZIP, na codificação Base43/Base64URL, na criptografia AES-256-GCM ou no schema `medical_id` v1 é validada por fixtures compartilhadas em `shared/fixtures/`, pelo mapa `shared/schema/mq2_keymap.v1.json`, pelo dicionário congelado `shared/schema/mq3_zdict.v1.txt` e pelo JSON Schema em `shared/schema/medical_id.v1.schema.json`:
 
 | Responsabilidade | Backend (Python) | Frontend (TypeScript) |
 |---|---|---|
-| Montagem, minimização e mapa de chaves `MQ2` | `backend/app/services/qr_service.py` | `frontend/src/utils/medicalPayload.ts` |
+| Montagem, minimização, mapa `MQ2` e normalização `MQ3` | `backend/app/services/qr_service.py` | `frontend/src/utils/medicalPayload.ts` |
+| Dicionário médico congelado (`zdict` `MQ3`) | `backend/app/services/mq3_dict.py` | `frontend/src/utils/mq3Dict.ts` |
 | Compressão Raw DEFLATE/GZIP e Base43/Base64URL | `backend/app/services/compression_service.py` | `frontend/src/utils/compression.ts` |
 | Criptografia AES-256-GCM | `backend/app/services/crypto_service.py` | `frontend/src/utils/crypto.ts` |
-| Envelopes `MQ2`/`MQ1` e fragmentação | `backend/app/services/qr_service.py` | `frontend/src/utils/qrEncoder.ts` / `qrDecoder.ts` |
+| Envelopes `MQ3`/`MQ2`/`MQ1` e fragmentação | `backend/app/services/qr_service.py` | `frontend/src/utils/qrEncoder.ts` / `qrDecoder.ts` |
 | Testes de paridade | `backend/tests/test_pipeline.py` | `frontend/src/utils/__tests__/pipeline.test.ts` |
 
 ---

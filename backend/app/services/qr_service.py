@@ -1,14 +1,16 @@
-"""Payload médico versionado, envelopes MQ1/MQ2, fragmentação e renderização de QR Code.
+"""Payload médico versionado, envelopes MQ1/MQ2/MQ3, fragmentação e renderização de QR Code.
 
 Envelopes suportados:
   MQ1.<modo>.<gid>.<idx>.<total>.<dados-base64url>  (legado: JSON + GZIP + Base64URL)
-  MQ2.<modo>.<gid>.<idx>.<total>.<dados-base43>     (padrão: chaves curtas + Raw Deflate + Base43 alfanumérico)
+  MQ2.<modo>.<gid>.<idx>.<total>.<dados-base43>     (legado: chaves curtas + Raw Deflate + Base43)
+  MQ3.<modo>.<gid>.<idx>.<total>.<dados-base43>     (padrão: chaves curtas + normalização reversível + Raw Deflate c/ zdict + Base43)
     modo  G = compactado | E = compactado + AES-256-GCM
-    gid   6 hex do SHA-256 de "<modo>.<dados>" completos (minúsculo no MQ1, MAIÚSCULO no MQ2)
+    gid   6 hex do SHA-256 de "<modo>.<dados>" completos (minúsculo no MQ1, MAIÚSCULO no MQ2/MQ3)
 """
 import hashlib
 import io
 import json
+import re
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -19,14 +21,20 @@ from qrcode.exceptions import DataOverflowError
 
 from app.services import compression_service as cs
 from app.services import crypto_service
+from app.services.mq3_dict import MQ3_ZDICT
 
 FORMAT_ID = "MQ"
-ENVELOPE_VERSION = 2
-SUPPORTED_ENVELOPE_VERSIONS = (1, 2)
+ENVELOPE_VERSION = 3
+SUPPORTED_ENVELOPE_VERSIONS = (1, 2, 3)
 PREFIX = f"{FORMAT_ID}{ENVELOPE_VERSION}"
 PAYLOAD_VERSION = 1  # versão máxima do esquema suportada por este código
 PAYLOAD_TYPE = "medical_id"
 ECC = {"L": ERROR_CORRECT_L, "M": ERROR_CORRECT_M, "Q": ERROR_CORRECT_Q}
+
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_COMPACT_DATE_RE = re.compile(r"^\d{8}$")
+_ORGAN_DONOR_TO_INT = {"nao_informado": 0, "sim": 1, "nao": 2}
+_INT_TO_ORGAN_DONOR = {0: "nao_informado", 1: "sim", 2: "nao"}
 
 # Mapa canônico por seção de chaves longas → curtas do protocolo MQ2
 # (espelhado em shared/schema/mq2_keymap.v1.json e frontend/src/utils/medicalPayload.ts).
@@ -138,7 +146,7 @@ def compact_keys(obj: Any) -> Any:
 
 
 def expand_keys(obj: Any) -> Any:
-    """Restaura chaves curtas (MQ2) para os nomes completos do schema medical_id, preservando chaves desconhecidas."""
+    """Restaura chaves curtas (MQ2/MQ3) para os nomes completos do schema medical_id, preservando chaves desconhecidas."""
     if not isinstance(obj, dict):
         return obj
     root_rev = MQ2_REVERSE_KEY_MAP["root"]
@@ -153,6 +161,51 @@ def expand_keys(obj: Any) -> Any:
             restored = v
         out[full_k] = restored
     return out
+
+
+def compact_mq3_payload(payload: dict) -> dict:
+    """Compacta chaves + normalizações 100% reversíveis do MQ3 (datas ISO, organ_donor e type padrão implícito)."""
+    c = compact_keys(payload)
+    if c.get("t") == PAYLOAD_TYPE:
+        c.pop("t")
+    if isinstance(c.get("i"), str) and _ISO_DATE_RE.match(c["i"]):
+        c["i"] = c["i"].replace("-", "")
+    if isinstance(c.get("p"), dict):
+        p = dict(c["p"])
+        if isinstance(p.get("b"), str) and _ISO_DATE_RE.match(p["b"]):
+            p["b"] = p["b"].replace("-", "")
+        c["p"] = p
+    if isinstance(c.get("m"), dict):
+        m = dict(c["m"])
+        if isinstance(m.get("od"), str) and m["od"] in _ORGAN_DONOR_TO_INT:
+            m["od"] = _ORGAN_DONOR_TO_INT[m["od"]]
+        c["m"] = m
+    return c
+
+
+def expand_mq3_payload(obj: Any) -> Any:
+    """Reverte as normalizações reversíveis do MQ3 e restaura chaves completas (100% lossless para Ed25519)."""
+    if not isinstance(obj, dict):
+        return obj
+    c = dict(obj)
+    if "t" not in c and "type" not in c:
+        c["t"] = PAYLOAD_TYPE
+    if isinstance(c.get("i"), str) and _COMPACT_DATE_RE.match(c["i"]):
+        d = c["i"]
+        c["i"] = f"{d[:4]}-{d[4:6]}-{d[6:8]}"
+    if isinstance(c.get("p"), dict):
+        p = dict(c["p"])
+        if isinstance(p.get("b"), str) and _COMPACT_DATE_RE.match(p["b"]):
+            d = p["b"]
+            p["b"] = f"{d[:4]}-{d[4:6]}-{d[6:8]}"
+        c["p"] = p
+    if isinstance(c.get("m"), dict):
+        m = dict(c["m"])
+        od = m.get("od")
+        if isinstance(od, int) and not isinstance(od, bool) and od in _INT_TO_ORGAN_DONOR:
+            m["od"] = _INT_TO_ORGAN_DONOR[od]
+        c["m"] = m
+    return expand_keys(c)
 
 MEDICAL_KEYS = [
     "drug_allergies", "food_allergies", "drug_intolerances", "chronic_diseases",
@@ -254,6 +307,13 @@ def encode_payload(payload: dict, passphrase: str | None = None, *, version: int
     if version not in SUPPORTED_ENVELOPE_VERSIONS:
         raise QRFormatError(f"Versão de envelope não suportada: {FORMAT_ID}{version}.")
     raw_full = cs.to_json_bytes(payload)
+    if version == 3:
+        wire_json = cs.to_json_bytes(compact_mq3_payload(payload))
+        compressed = cs.deflate_compress(wire_json, zdict=MQ3_ZDICT)
+        if passphrase:
+            blob = crypto_service.encrypt(compressed, passphrase, aad=f"{FORMAT_ID}3.E".encode())
+            return Encoded("E", cs.b43_encode(blob), len(raw_full), len(compressed), version=3)
+        return Encoded("G", cs.b43_encode(compressed), len(raw_full), len(compressed), version=3)
     if version == 2:
         wire_json = cs.to_json_bytes(compact_keys(payload))
         compressed = cs.deflate_compress(wire_json)
@@ -271,7 +331,7 @@ def encode_payload(payload: dict, passphrase: str | None = None, *, version: int
 
 def _gid(mode: str, body: str, version: int = ENVELOPE_VERSION) -> str:
     h = hashlib.sha256(f"{mode}.{body}".encode()).hexdigest()[:6]
-    return h.upper() if version == 2 else h
+    return h.upper() if version >= 2 else h
 
 
 def _header(mode: str, gid: str, idx: int, total: int, version: int = ENVELOPE_VERSION) -> str:
@@ -355,17 +415,24 @@ def reassemble(texts: list[str], passphrase: str | None = None) -> tuple[dict, l
     body = "".join(by_idx[i] for i in range(1, first.total + 1))
     if _gid(first.mode, body, first.version) != first.gid:
         raise QRFormatError("Dados corrompidos: a verificação de integridade falhou.")
-    blob = cs.b43_decode(body) if first.version == 2 else cs.b64u_decode(body)
+    blob = cs.b43_decode(body) if first.version >= 2 else cs.b64u_decode(body)
     if first.mode == "E":
         if not passphrase:
             raise QRFormatError("Este QR Code é criptografado: informe a senha.")
         blob = crypto_service.decrypt(blob, passphrase, aad=f"{FORMAT_ID}{first.version}.E".encode())
-    raw = cs.deflate_decompress(blob) if first.version == 2 else cs.gzip_decompress(blob)
+    if first.version == 3:
+        raw = cs.deflate_decompress(blob, zdict=MQ3_ZDICT)
+    elif first.version == 2:
+        raw = cs.deflate_decompress(blob)
+    else:
+        raw = cs.gzip_decompress(blob)
     try:
         payload = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
         raise QRFormatError("Conteúdo descompactado não é JSON válido.") from e
-    if first.version == 2:
+    if first.version == 3:
+        payload = expand_mq3_payload(payload)
+    elif first.version == 2:
         payload = expand_keys(payload)
     return validate_payload(payload)
 

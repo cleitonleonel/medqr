@@ -47,19 +47,19 @@ export function gunzip(data: Uint8Array): Uint8Array {
   return out
 }
 
-/** Raw DEFLATE (RFC 1951, nível 9) sem cabeçalho/rodapé GZIP (usado no MQ2). */
-export function rawDeflate(data: Uint8Array): Uint8Array {
-  return deflateSync(data, { level: 9 })
+/** Raw DEFLATE (RFC 1951, nível 9) com dicionário opcional (MQ2 sem dict, MQ3 com zdict). */
+export function rawDeflate(data: Uint8Array, dictionary?: Uint8Array): Uint8Array {
+  return dictionary ? deflateSync(data, { level: 9, dictionary }) : deflateSync(data, { level: 9 })
 }
 
-/** Descompacta Raw DEFLATE em streaming com proteção contra deflate bomb. */
-export function rawInflate(data: Uint8Array): Uint8Array {
-  if (!data.length) throw new FormatError('Conteúdo compactado vazio.')
+/** Descompacta Raw DEFLATE em streaming (com dicionário opcional) e proteção contra deflate bomb. */
+export function rawInflate(data: Uint8Array, dictionary?: Uint8Array): Uint8Array {
+  if (!data.length) throw new FormatError('Código da ficha médica vazio ou incompleto.')
   const chunks: Uint8Array[] = []
   let total = 0
   let overflow = false
   let done = false
-  const stream = new Inflate((chunk, final) => {
+  const onChunk = (chunk: Uint8Array, final: boolean) => {
     total += chunk.length
     if (total > MAX_DECOMPRESSED_BYTES) {
       overflow = true
@@ -67,7 +67,8 @@ export function rawInflate(data: Uint8Array): Uint8Array {
     }
     chunks.push(chunk)
     if (final) done = true
-  })
+  }
+  const stream = dictionary ? new Inflate({ dictionary }, onChunk) : new Inflate(onChunk)
   try {
     const STEP = 4096
     for (let i = 0; i < data.length; i += STEP) {
@@ -78,9 +79,9 @@ export function rawInflate(data: Uint8Array): Uint8Array {
     if (overflow || e instanceof FormatError) {
       throw new FormatError('Conteúdo descompactado excede o limite permitido.')
     }
-    throw new FormatError('Conteúdo DEFLATE corrompido.')
+    throw new FormatError('Não foi possível ler os dados do QR Code (conteúdo corrompido).')
   }
-  if (!done) throw new FormatError('Conteúdo compactado incompleto ou corrompido.')
+  if (!done) throw new FormatError('Não foi possível ler os dados do QR Code (conteúdo incompleto).')
   const out = new Uint8Array(total)
   let offset = 0
   for (const c of chunks) {
@@ -112,7 +113,7 @@ export function b43Encode(bytes: Uint8Array): string {
 /** Decodifica Base43 validando alfabeto, comprimento e limites de 16/8 bits. */
 export function b43Decode(text: string): Uint8Array {
   const n = text.length
-  if (n % 3 === 1) throw new FormatError('Base43 inválido.')
+  if (n % 3 === 1) throw new FormatError('Código da ficha médica inválido.')
   const out = new Uint8Array(Math.floor(n / 3) * 2 + (n % 3 === 2 ? 1 : 0))
   let pos = 0
   for (let i = 0; i < n; i += 3) {
@@ -120,15 +121,15 @@ export function b43Decode(text: string): Uint8Array {
     const c = B43_INDEX.get(text[i])
     const b = B43_INDEX.get(text[i + 1])
     const a = rem >= 3 ? B43_INDEX.get(text[i + 2]) : 0
-    if (c === undefined || b === undefined || a === undefined) throw new FormatError('Base43 inválido.')
+    if (c === undefined || b === undefined || a === undefined) throw new FormatError('Código da ficha médica inválido.')
     if (rem >= 3) {
       const x = c + 43 * b + 1849 * a
-      if (x > 0xffff) throw new FormatError('Base43 inválido.')
+      if (x > 0xffff) throw new FormatError('Código da ficha médica inválido.')
       out[pos++] = x >> 8
       out[pos++] = x & 0xff
     } else {
       const x = c + 43 * b
-      if (x > 0xff) throw new FormatError('Base43 inválido.')
+      if (x > 0xff) throw new FormatError('Código da ficha médica inválido.')
       out[pos++] = x
     }
   }
