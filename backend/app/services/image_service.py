@@ -188,15 +188,16 @@ def render_lockscreen_png(v: CardView, qr_pngs: list[bytes]) -> bytes:
     d.rounded_rectangle([bx, by, bx + 162, by + 112], radius=24, fill=RED)
     d.text((bx + 81, by + 56), v.blood, font=font(14, True), fill="white", anchor="mm")
 
-    # Alergias (se houver)
+    # Alergias (se houver) — altura dinâmica para evitar texto colado na borda inferior
     ay = card_y + 300
     if v.alerts:
-        d.rounded_rectangle([card_x + 44, ay, card_x + card_w - 44, ay + 124], radius=22, fill="#3B1520", outline=RED, width=2)
-        d.text((card_x + 68, ay + 24), "ALERGIAS:", font=font(6.8, True), fill="#FCA5A5")
         al_lines = wrap(d, ", ".join(v.alerts), font(7.2, True), card_w - 136, 2)
+        box_h = 62 + len(al_lines) * 36 + 18
+        d.rounded_rectangle([card_x + 44, ay, card_x + card_w - 44, ay + box_h], radius=22, fill="#3B1520", outline=RED, width=2)
+        d.text((card_x + 68, ay + 22), "ALERGIAS:", font=font(6.8, True), fill="#FCA5A5")
         for i, line in enumerate(al_lines):
-            d.text((card_x + 68, ay + 58 + i * 32), line, font=font(7.2, True), fill="white")
-        ay += 150
+            d.text((card_x + 68, ay + 58 + i * 36), line, font=font(7.2, True), fill="white")
+        ay += box_h + 24
 
     # QR Code centralizado com moldura branca limpa
     qr_box = 480
@@ -210,14 +211,19 @@ def render_lockscreen_png(v: CardView, qr_pngs: list[bytes]) -> bytes:
         for i, line in enumerate(wrap(d, f"Ficha em {len(qr_pngs)} QR Codes. Use a folha completa.", font(8, True), qr_box - 40, 4)):
             d.text((qx + 20, qy + 160 + i * 42), line, font=font(8, True), fill=NAVY)
 
-    # Contatos de emergência abaixo do QR
-    cy = qy + qr_box + 56
+    # Contatos de emergência abaixo do QR (nome/parentesco + telefone em linhas próprias com wrap)
+    cy = qy + qr_box + 52
     d.text((card_x + 48, cy), "CONTATOS DE EMERGÊNCIA", font=font(6.8, True), fill="#5EEAD4")
     cy += 42
+    max_contact_w = card_w - 96
     if v.contacts:
         for label, phone in v.contacts[:2]:
-            d.text((card_x + 48, cy), f"{label}: {phone or '—'}", font=font(7.5, True), fill="white")
-            cy += 48
+            name_line = wrap(d, label, font(7.2, True), max_contact_w, 1)[0]
+            phone_line = wrap(d, phone or "—", font(7.0), max_contact_w, 1)[0]
+            d.text((card_x + 48, cy), name_line, font=font(7.2, True), fill="white")
+            cy += 34
+            d.text((card_x + 48, cy), phone_line, font=font(7.0), fill="#CBD5E1")
+            cy += 46
     else:
         d.text((card_x + 48, cy), "Sem contatos cadastrados", font=font(7.2), fill="#94A3B8")
 
@@ -243,8 +249,8 @@ def render_sticker_png(v: CardView, qr_pngs: list[bytes]) -> bytes:
     d.text((S - 71, 51), v.blood, font=font(8.5, True), fill="white", anchor="mm")
 
     # QR Code central grande
-    qs = 370
-    qx, qy = (S - qs) // 2, 110
+    qs = 350
+    qx, qy = (S - qs) // 2, 104
     if qr_pngs and len(qr_pngs) == 1:
         q = Image.open(io.BytesIO(qr_pngs[0])).convert("RGB").resize((qs, qs), Image.LANCZOS)
         img.paste(q, (qx, qy))
@@ -252,10 +258,16 @@ def render_sticker_png(v: CardView, qr_pngs: list[bytes]) -> bytes:
         d.rounded_rectangle([qx, qy, qx + qs, qy + qs], radius=16, outline=NAVY, width=3)
         d.text((S // 2, qy + qs // 2), f"{len(qr_pngs)} QR Codes", font=font(9, True), fill=NAVY, anchor="mm")
 
-    # Rodapé com nome e 1º telefone de emergência
-    d.text((S // 2, 508), wrap(d, v.name, font(7, True), S - 48, 1)[0], font=font(7, True), fill=NAVY, anchor="mm")
-    emerg = v.contacts[0][1] if v.contacts and v.contacts[0][1] else "Escaneie para dados médicos"
-    d.text((S // 2, 548), emerg, font=font(7.2, True), fill=RED, anchor="mm")
+    # Rodapé: titular + identificação explícita do contato de emergência + telefone
+    d.text((S // 2, 480), wrap(d, v.name, font(6.8, True), S - 48, 1)[0], font=font(6.8, True), fill=NAVY, anchor="mm")
+    if v.contacts and v.contacts[0][1]:
+        c_label, c_phone = v.contacts[0]
+        contact_hdr = wrap(d, f"Emergência: {c_label}", font(5.3, True), S - 48, 1)[0]
+        phone_txt = wrap(d, c_phone, font(6.5, True), S - 48, 1)[0]
+        d.text((S // 2, 514), contact_hdr, font=font(5.3, True), fill="#475569", anchor="mm")
+        d.text((S // 2, 548), phone_txt, font=font(6.5, True), fill=RED, anchor="mm")
+    else:
+        d.text((S // 2, 532), "Escaneie para dados médicos", font=font(6.5, True), fill=RED, anchor="mm")
     d.rectangle([28, S - 18, S - 28, S - 10], fill=TEAL)
 
     out = io.BytesIO()

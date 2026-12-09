@@ -101,3 +101,30 @@ def test_mq2_and_mq3_url_all_presets_decodable():
             )
             assert ver <= max_ver
             assert decode_qr_image(png) == [sample_url]
+
+
+def test_lockscreen_and_sticker_with_long_contacts_remain_decodable():
+    """Regressão: tela de bloqueio e adesivo com alergias longas e contato com 2 telefones devem renderizar e decodificar."""
+    from app.services import card_data, image_service, qr_service
+
+    sample = {
+        "personal": {"full_name": "Luzinete Leonel", "birth_date": "1969-10-24"},
+        "medical": {
+            "blood_type": "AB",
+            "rh_factor": "+",
+            "drug_allergies": ["Dipirona", "Ibuprofeno"],
+            "food_allergies": ["Camarão"],
+            "drug_intolerances": ["Dipirona"],
+        },
+        "emergency_contacts": [
+            {"name": "Cleiton Leonel Creton", "relationship": "Filho", "phone": "27995772291", "alt_phone": "27989023822"},
+            {"name": "Maria Aparecida Leonel", "relationship": "Irmã", "phone": "27999991111"},
+        ],
+    }
+    vis = QRVisualOptions(style="rounded", eye_style="rounded", fg_color="#14213D", bg_color="#FFFFFF", gradient_color="#0F766E", embed_logo=True)
+    s = qr_service.build_qr_set(sample, passphrase=None, allow_fragments=False, ecc="M", max_chars=900, reader_url="https://medqr.exemplo.com/ler", visual=vis)
+    view = card_data.card_view(sample)
+    lock_png = image_service.render_lockscreen_png(view, s.pngs)
+    stick_png = image_service.render_sticker_png(view, s.pngs)
+    assert decode_qr_image(lock_png) == s.texts
+    assert decode_qr_image(stick_png) == s.texts
