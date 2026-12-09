@@ -13,7 +13,7 @@ Estas diretrizes aplicam-se a todas as sessões de IA que operarem neste reposit
 2. **Executar sempre as baterias completas de backend, frontend e segurança** após a última edição (ou via `poetry run python manage.py test`):
    - **Lint Python:** `poetry run ruff check --no-cache backend manage.py`
    - **Auditoria AppSec (segurança):** `poetry run python backend/tools/security_audit.py`
-   - **Backend em SQLite limpo + integridade de workflows:** `poetry run pytest -q` (usa banco temporário, valida `backend/tests/test_workflows.py` e não depende de `medqr.db` local).
+   - **Backend em SQLite limpo + integridade de workflows (mesmo diretório do CI):** `cd backend && poetry run pytest -q` (usa banco temporário, valida `backend/tests/test_workflows.py`, garante independência de CWD e não depende de `medqr.db` local).
    - **Backend em PostgreSQL 16 (quando disponível ou no CI):** validar a suíte completa contra um banco temporário PostgreSQL confirmando `engine.dialect.name == "postgresql"` e removendo o banco ao final.
    - **Frontend & Paridade Python ⇄ TypeScript:** `cd frontend && npm test && npm run typecheck && npm run build` (valida decodificação das fixtures em `shared/fixtures/`).
 3. **Checagem obrigatória de linguagem *user-friendly* (UI e mensagens de erro):** antes de todo commit e ao rodar os testes, auditar rótulos, botões, tooltips e mensagens de erro exibíveis ao usuário final (frontend e backend) para garantir **zero jargão técnico** (`payload`, `GZIP`, `DEFLATE`, `Base43`, `Base64`, `zdict`, `ECC`, `MQ1`/`MQ2`/`MQ3`, `AES-256-GCM`), usando sempre linguagem natural do domínio de saúde/prontuário.
@@ -42,3 +42,11 @@ No início de novas sessões voltadas a planejamento/evolução, após entregas 
 - **TabNews:** `https://www.tabnews.com.br/api/v1/contents/cleitonlc/medqr-uma-aplicacao-para-armazenar-informacoes-medicas-em-qr-codes-com-leitura-offline/children` (ler novos comentários/sugestões na thread oficial).
 - **Menções externas:** quando aplicável, buscar menções recentes por `"MedQR"` ou `"medqr.isolutionstech.com.br"` em fóruns e redes técnicas.
 - **Formato de entrega:** resumir apenas o que for novo (priorizado por impacto × esforço), sinalizando se alguma sugestão impacta LGPD/privacidade ou o contrato `MQ1`.
+
+## 6. Lições Aprendidas & Armadilhas Conhecidas (Regra de Prevenção)
+Todo erro descoberto no CI, em testes reais ou em produção **deve ser registrado aqui** para nunca se repetir:
+1. **Caminhos relativos ao CWD em testes do backend:** o CI executa `pytest` com `working-directory: backend`. **Nunca** usar `Path("shared/...")` relativo ao CWD — sempre ancorar via `Path(__file__).resolve().parents[2] / "shared"` e rodar `cd backend && poetry run pytest -q` antes de commitar.
+2. **Docker não copia `shared/` em runtime:** `backend/Dockerfile` e `frontend/Dockerfile` têm build context isolado (`backend/` e `frontend/`). Contratos compartilhados (`mq2_keymap.v1.json`, `mq3_zdict.v1.txt`) devem ficar embutidos no código e ter paridade/SHA-256 validados contra `shared/` nos testes.
+3. **Compactação de chaves escopada por seção (`MQ2`/`MQ3`):** nunca renomear chaves recursivamente de forma global — escopar às seções conhecidas para não corromper campos futuros desconhecidos nem invalidar a assinatura Ed25519 (`_sig`).
+4. **Legibilidade de QR estilizado (`style="dots"`) no `jsQR`:** círculos isolados com margem interna podem quebrar a detecção de alinhamento no `jsQR`. Manter padrões de temporização (`r == 6` ou `c == 6`) nítidos e testar estilizações contra `ZXing` e `jsQR`.
+5. **Linguagem *user-friendly* em mensagens de erro:** a checagem de jargão técnico antes do commit abrange não só rótulos da UI, mas também mensagens de exceção (`CompressionError`, `FormatError`, `QRFormatError`) exibidas ao usuário final em `/ler`.
