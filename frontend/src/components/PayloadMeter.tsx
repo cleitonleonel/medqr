@@ -8,8 +8,8 @@ export function PayloadMeter({ p, max }: { p: PayloadPreview; max: number }) {
   return (
     <div className="space-y-2 text-sm" aria-live="polite">
       <div className="flex items-baseline justify-between">
-        <span className="font-medium">Tamanho do QR Code</span>
-        <span className="tabular-nums text-muted-foreground">{p.chars} / {max} caracteres</span>
+        <span className="font-medium">Limite do prontuário</span>
+        <span className="tabular-nums text-muted-foreground">{frag ? 'Acima de 1 QR Code' : `${pct}% usado`}</span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <div className={cn('h-full rounded-full transition-all', frag ? 'bg-destructive' : pct > 75 ? 'bg-amber-500' : 'bg-ok')} style={{ width: `${pct}%` }} />
@@ -17,8 +17,8 @@ export function PayloadMeter({ p, max }: { p: PayloadPreview; max: number }) {
       <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
         {frag ? <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-destructive" /> : <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-ok" />}
         {frag
-          ? `Os dados excedem a capacidade segura de um QR Code. Serão gerados ${p.fragments} QR Codes numerados.`
-          : `Cabe em um QR Code. JSON ${p.rawBytes} B → GZIP ${p.gzipBytes} B${p.rawBytes ? ` (${Math.round((1 - p.gzipBytes / p.rawBytes) * 100)}% menor)` : ''}.`}
+          ? `Prontuário extenso: será dividido em ${p.fragments} QR Codes numerados para manter a leitura fácil.`
+          : 'Cabe em um único QR Code — leitura rápida pela câmera.'}
       </p>
     </div>
   )

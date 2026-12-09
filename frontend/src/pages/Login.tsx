@@ -13,7 +13,7 @@ import { useAuth } from '@/services/auth'
 
 const highlights = [
   { icon: WifiOff, label: 'Leitura 100% offline', desc: 'Os dados viajam no próprio QR Code, sem depender de sinal.' },
-  { icon: Lock, label: 'Criptografia opcional', desc: 'AES-256-GCM com senha local para proteção extra.' },
+  { icon: Lock, label: 'Proteção por senha opcional', desc: 'Escolha se a ficha abre direto ou apenas com senha.' },
   { icon: ShieldCheck, label: 'Privacidade LGPD', desc: 'CPF, foto e endereço nunca entram no QR Code.' },
 ]
 
@@ -59,7 +59,7 @@ export default function Login() {
             ))}
           </div>
         </div>
-        <p className="relative z-10 text-xs text-white/50">Protocolo MQ1 · GZIP · Base64 URL-safe · AES-256-GCM</p>
+        <p className="relative z-10 text-xs text-white/50">Funciona sem internet · Privacidade por padrão · Dados no próprio QR Code</p>
       </div>
 
       <div className="flex items-center justify-center p-5 sm:p-8">
@@ -95,7 +95,7 @@ export default function Login() {
           </div>
           <div className="space-y-2.5">
             <Button asChild variant="tonal" className="h-11 w-full">
-              <Link to="/demo"><FlaskConical />Experimentar sem cadastro (Sandbox)</Link>
+              <Link to="/demo"><FlaskConical />Testar sem cadastro</Link>
             </Button>
             <Button asChild variant="outline" className="h-11 w-full">
               <Link to="/ler"><ScanLine />Ler QR Code sem entrar</Link>

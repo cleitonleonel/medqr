@@ -85,7 +85,7 @@ export async function renderCardPngDataUrl(data: PersonData, qrDataUrl: string):
 
   ctx.fillStyle = '#475569'
   ctx.font = '600 18px system-ui, -apple-system, sans-serif'
-  ctx.fillText('FRENTE · Carteira Médica CR80 (85,6 × 54 mm)', pad, pad - 14)
+  ctx.fillText('FRENTE · Carteira Médica (85,6 × 54 mm)', pad, pad - 14)
 
   // === FRENTE ===
   const fx = pad
@@ -142,7 +142,7 @@ export async function renderCardPngDataUrl(data: PersonData, qrDataUrl: string):
   ].filter(Boolean)
   ctx.fillStyle = '#475569'
   ctx.font = '500 19px system-ui, -apple-system, sans-serif'
-  ctx.fillText(truncateText(ctx, metaParts.join(' · ') || 'Identificação offline (Protocolo MQ1)', cardW - 68), fx + 34, fy + 202)
+  ctx.fillText(truncateText(ctx, metaParts.join(' · ') || 'Identificação médica offline', cardW - 68), fx + 34, fy + 202)
 
   // Bloco de alergias (alerta vermelho)
   const allergies = [
@@ -228,7 +228,7 @@ export async function renderCardPngDataUrl(data: PersonData, qrDataUrl: string):
   // Rodapé frente
   ctx.fillStyle = '#64748B'
   ctx.font = '600 14px system-ui, -apple-system, sans-serif'
-  ctx.fillText('Vire o cartão para escanear o QR Code offline (Protocolo MQ1)', fx + 34, fy + cardH - 24)
+  ctx.fillText('Vire o cartão para escanear o QR Code (funciona sem internet)', fx + 34, fy + cardH - 24)
   ctx.restore()
 
   // === VERSO ===
@@ -277,7 +277,7 @@ export async function renderCardPngDataUrl(data: PersonData, qrDataUrl: string):
   ctx.font = '500 17px system-ui, -apple-system, sans-serif'
   let nextY = drawWrappedLines(
     ctx,
-    'Os dados clínicos estão armazenados dentro do próprio QR Code (Protocolo MQ1). Funciona mesmo sem sinal de internet.',
+    'As informações médicas ficam gravadas no próprio QR Code. Funciona mesmo sem sinal de internet.',
     rx,
     by + 210,
     rw,

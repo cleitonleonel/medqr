@@ -163,7 +163,7 @@ export default function PersonDetail() {
           <Card className="space-y-4 p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">Carteira médica</h2>
-              <span className="rounded-full bg-surface-high px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">CR80 · 85,6×54mm</span>
+              <span className="rounded-full bg-surface-high px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">Tamanho cartão · 85,6×54 mm</span>
             </div>
             <CardFront data={p.data} photoUrl={photo} />
             <CardBack data={p.data} qrUrl={single} qrCount={count} />
@@ -205,7 +205,7 @@ export default function PersonDetail() {
                   <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-input bg-background/60 px-3.5 text-sm">
                     <input type="checkbox" checked={encrypt} onChange={(e) => setEncrypt(e.target.checked)} className="size-4 accent-[hsl(var(--primary))]" />
                     <Lock className="size-4 shrink-0" />
-                    <span>Criptografar QR Code com senha (AES-256-GCM)</span>
+                    <span>Proteger QR Code com senha</span>
                   </label>
 
                   {encrypt ? (
@@ -223,23 +223,23 @@ export default function PersonDetail() {
 
                   <details className="group rounded-2xl border border-border/70 bg-surface-low px-4 py-3">
                     <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium text-foreground">
-                      <span>Opções avançadas (privacidade granular, ECC e câmera nativa)</span>
+                      <span>Opções avançadas (privacidade, resistência e câmera do celular)</span>
                       <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
                     </summary>
                     <div className="mt-4 space-y-4 border-t border-border/60 pt-4">
                       <div className="space-y-1.5">
-                        <Label htmlFor="ecc">Correção de erros</Label>
+                        <Label htmlFor="ecc">Resistência a danos na impressão</Label>
                         <Select id="ecc" value={ecc} onChange={(e) => setEcc(e.target.value as QROptions['ecc'])}>
-                          <option value="L">L · 7% (mais compacto)</option>
-                          <option value="M">M · 15% (recomendado)</option>
-                          <option value="Q">Q · 25% (mais robusto)</option>
+                          <option value="L">Normal (mais compacto)</option>
+                          <option value="M">Alta (recomendado)</option>
+                          <option value="Q">Máxima (mais resistente a riscos e dobras)</option>
                         </Select>
                       </div>
 
                       <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-input bg-card px-3.5 py-2 text-sm">
                         <input type="checkbox" checked={embedUrl} onChange={(e) => setEmbedUrl(e.target.checked)} className="size-4 accent-[hsl(var(--primary))]" />
                         <Link2 className="size-4 shrink-0" />
-                        <span>Abrir pela câmera nativa (URL <code className="text-xs">#MQ1</code> — dados continuam locais)</span>
+                        <span>Abrir direto pela câmera do celular (os dados continuam 100% locais)</span>
                       </label>
 
                       <div className="space-y-2">
@@ -277,14 +277,14 @@ export default function PersonDetail() {
                       {result.fragments.length > 1 ? `${result.fragments.length} QR Codes numerados` : 'QR Code gerado'}
                       {result.encrypted && <Badge className="ml-2" variant="ok"><Lock className="size-3" />criptografado</Badge>}
                     </h3>
-                    <span className="text-xs text-muted-foreground">{result.payload_chars} caracteres · GZIP {result.gzip_bytes} B</span>
+                    <span className="text-xs text-muted-foreground">Pronto para impressão e leitura offline</span>
                   </div>
-                  {result.fragments.length > 1 && <p className="text-xs text-muted-foreground">Leia todos os QR Codes, em qualquer ordem, no leitor do MedQR para reconstruir os dados.</p>}
+                  {result.fragments.length > 1 && <p className="text-xs text-muted-foreground">Leia todos os QR Codes, em qualquer ordem, no leitor do MedQR para montar a ficha completa.</p>}
                   <div className="grid gap-4 sm:grid-cols-2">
                     {result.fragments.map((f) => (
                       <figure key={f.index} className="space-y-2 rounded-2xl border bg-white p-3.5 text-center text-black">
                         <img src={f.png_data_url} alt={`QR Code ${f.index} de ${f.total}`} className="mx-auto w-full max-w-[16rem]" style={{ imageRendering: 'pixelated' }} />
-                        <figcaption className="text-xs">QR {f.index} de {f.total} · versão {f.version}</figcaption>
+                        <figcaption className="text-xs">QR {f.index} de {f.total}</figcaption>
                         <Button size="sm" variant="outline" className="bg-white text-black" onClick={() => saveDataUrl(f.png_data_url, `qr-${p.id}-${f.index}de${f.total}.png`)}><Download />Baixar PNG</Button>
                       </figure>
                     ))}
@@ -441,8 +441,8 @@ export default function PersonDetail() {
 
                 <p className="text-xs text-muted-foreground">
                   {preview.chars > LOGO_MAX_CHARS
-                    ? `Este QR tem ${preview.chars} caracteres (acima de ${LOGO_MAX_CHARS}): a logo central é omitida automaticamente para manter leitura rápida pela câmera.`
-                    : `A logo central é aplicada automaticamente em QRs de até ${LOGO_MAX_CHARS} caracteres (e no QR dinâmico), elevando o ECC para Q (25%).`}
+                    ? 'Prontuário extenso: a logo central foi ocultada automaticamente para manter a leitura rápida pela câmera.'
+                    : 'A logo central é aplicada automaticamente em fichas compactas (e no QR dinâmico) para manter a leitura rápida e confiável.'}
                 </p>
               </Card>
             </TabsContent>
@@ -494,10 +494,10 @@ export default function PersonDetail() {
               </Card>
 
               <Card className="space-y-3 p-5">
-                <h3 className="font-semibold">Exportar dados em JSON</h3>
+                <h3 className="font-semibold">Baixar cópia dos dados (backup)</h3>
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" onClick={() => json('full')}><Braces />Cadastro completo</Button>
-                  <Button variant="outline" onClick={() => json('payload')}><Braces />Conteúdo do QR Code</Button>
+                  <Button variant="outline" onClick={() => json('full')}><Braces />Ficha completa</Button>
+                  <Button variant="outline" onClick={() => json('payload')}><Braces />Dados do QR Code</Button>
                 </div>
               </Card>
             </TabsContent>
@@ -507,9 +507,9 @@ export default function PersonDetail() {
 
       <Dialog open={!!pending} onOpenChange={(o) => !o && setPending(null)}>
         <DialogContent>
-          <DialogTitle className="flex items-center gap-2"><AlertTriangle className="size-5 text-amber-500" />Dados grandes demais para um QR Code</DialogTitle>
+          <DialogTitle className="flex items-center gap-2"><AlertTriangle className="size-5 text-amber-500" />Prontuário extenso para um único QR Code</DialogTitle>
           <DialogDescription>
-            O conteúdo tem {pending?.info.chars} caracteres e o limite seguro por QR Code é {pending?.info.max_chars}. Podemos gerar {pending?.info.fragments_needed} QR Codes numerados; ao lê-los todos, o leitor reconstrói os dados completos. Você também pode reduzir o cadastro.
+            Este prontuário tem muitas informações para caber em um único QR Code com leitura fácil. Podemos gerar {pending?.info.fragments_needed} QR Codes numerados; ao escanear todos, o leitor monta a ficha completa. Você também pode resumir o cadastro.
           </DialogDescription>
           <div className="mt-5 flex justify-end gap-2">
             <DialogClose asChild><Button variant="outline">Cancelar</Button></DialogClose>

@@ -246,7 +246,7 @@ export default function PersonForm() {
         <Card className="space-y-4 p-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-semibold">Prévia da carteira</h2>
-            <span className="rounded-full bg-surface-high px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">CR80 · 85,6×54mm</span>
+            <span className="rounded-full bg-surface-high px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">Tamanho cartão · 85,6×54 mm</span>
           </div>
           <div className="space-y-2">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Frente</p>

@@ -25,14 +25,14 @@ Estas diretrizes aplicam-se a todas as sessões de IA que operarem neste reposit
 - **Segredos e `.env`:** nunca comitar `.env`, `SECRET_KEY`, senhas ou backups de banco. Em produção (`ENVIRONMENT=production`), `SECRET_KEY` (>= 32 chars) é obrigatória e Swagger/ReDoc ficam desabilitados.
 - **PWA Offline:** o Service Worker cacheia exclusivamente o *app shell*; respostas `/api/*` (dados médicos) **nunca** entram no cache.
 - **Paridade SQLite × PostgreSQL:** `PRAGMA foreign_keys=ON` deve permanecer ativo no SQLite para refletir `ondelete="CASCADE"` do PostgreSQL.
-- **Idioma:** manter UI, documentação, commits e respostas ao usuário em PT-BR, com links clicáveis para arquivos e símbolos citados.
+- **Idioma e Linguagem User-Friendly (Crivo Obrigatório):** manter UI, documentação, commits e respostas ao usuário em PT-BR, com links clicáveis para arquivos e símbolos citados. **Toda interface, menu, rótulo, botão, mensagem de erro e funcionalidade direcionada ao usuário final deve ser estritamente *user-friendly*** — evitar jargão técnico na UI (como *payload*, *GZIP*, *ECC*, *tamanho em caracteres*, *protocolo MQ1*, *AES-256-GCM* em rótulos principais) e preferir termos naturais do domínio médico/saúde (ex.: *"Limite do prontuário"*, *"Capacidade da ficha"*, *"Proteger com senha"*, *"Resistência a danos na impressão"*), deixando detalhes técnicos restritos a opções avançadas, tooltips ou documentação técnica.
 
 ## 4. Squad Sênior & Crivo Obrigatório (`.agents/skills/`)
 As demandas seguem o fluxo enxuto da skill `.agents/skills/squad/SKILL.md` (triagem `P`/`M`/`G`, achados numerados `F01..Fn`, 1 marco por vez e checklist adversarial em 3 ângulos), apoiado pelos especialistas fixos:
 - **Arquiteto de Software & Dados (`medqr-arquiteto-e-dados`):** modelagem relacional, migrações Alembic, paridade SQLite/PostgreSQL, anti-IDOR/RBAC e especificação do protocolo `MQ1`.
 - **Engenheiro Dev Fullstack (`medqr-dev-fullstack`):** backend FastAPI/Python e frontend React/TypeScript/Vite/PWA sem duplicação de lógica e com paridade Python ⇄ TS.
 - **Engenheiro AppSec & LGPD (`medqr-appsec-lgpd`):** auditoria defensiva (OWASP + LGPD dados sensíveis de saúde), Nginx CSP/headers, proteção contra GZIP/image bomb, rate limit e execução de `scripts/security_audit.py`.
-- **Designer UI/UX & PWA (`medqr-designer-ux-pwa`):** experiência mobile-first, alvos de toque `>= 44px`, WCAG AA, temas claro/escuro, leitor offline e legibilidade da carteira PDF/PNG.
+- **Designer UI/UX & PWA (`medqr-designer-ux-pwa`):** experiência mobile-first, linguagem estritamente *user-friendly* (sem jargão técnico na UI), alvos de toque `>= 44px`, WCAG AA, temas claro/escuro, leitor offline e legibilidade da carteira PDF/PNG.
 - **Engenheiro de QA & Testes (`medqr-qa-engenheiro`):** testes automatizados positivos/negativos/regressão, paridade `shared/fixtures`, SQLite + PostgreSQL 16 e gates de CI.
 
 ## 5. Radar de Feedback da Comunidade (GitHub, TabNews e Menções)

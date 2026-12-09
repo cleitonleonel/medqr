@@ -55,17 +55,17 @@ export function MedicalView({ payload, signatureStatus }: { payload: MedicalPayl
         )}
         {signatureStatus === 'verified' && (
           <div className="flex items-center gap-2 border-t border-ok/25 bg-ok/10 px-4 py-2.5 text-xs font-semibold text-ok sm:px-6">
-            <ShieldCheck className="size-4 shrink-0" />Autenticidade verificada offline (assinatura digital Ed25519 válida)
+            <ShieldCheck className="size-4 shrink-0" />Autenticidade verificada offline (selo digital válido)
           </div>
         )}
         {signatureStatus === 'invalid' && (
           <div className="flex items-center gap-2 border-t border-destructive/30 bg-destructive/15 px-4 py-2.5 text-xs font-semibold text-destructive sm:px-6" role="alert">
-            <ShieldAlert className="size-4 shrink-0" />Assinatura digital inválida — este QR Code pode ter sido adulterado
+            <ShieldAlert className="size-4 shrink-0" />Atenção: o selo digital não confere — esta ficha pode ter sido alterada
           </div>
         )}
         {signatureStatus === 'unsigned' && (
           <div className="flex items-center gap-2 border-t border-border/60 bg-surface-low px-4 py-2 text-xs text-muted-foreground sm:px-6">
-            <ShieldQuestion className="size-4 shrink-0" />QR Code sem assinatura digital de origem
+            <ShieldQuestion className="size-4 shrink-0" />Ficha sem selo digital de origem
           </div>
         )}
       </div>
@@ -164,7 +164,7 @@ export function MedicalView({ payload, signatureStatus }: { payload: MedicalPayl
           {payload.additional_info && <p className="whitespace-pre-wrap text-sm">{payload.additional_info}</p>}
         </Section>
       )}
-      {payload.issued_at && <p className="text-center text-xs text-muted-foreground">Emitido em {fmtDate(payload.issued_at)} · esquema medical_id v{payload.version}</p>}
+      {payload.issued_at && <p className="text-center text-xs text-muted-foreground">Emitido em {fmtDate(payload.issued_at)}</p>}
     </div>
   )
 }

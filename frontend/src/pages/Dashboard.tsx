@@ -115,7 +115,7 @@ export default function Dashboard() {
                 <ShieldCheck className="size-3.5" />100% local no aparelho
               </div>
               <p className="text-sm leading-relaxed text-white/80">
-                Escaneie uma carteira com a câmera, envie uma imagem ou cole um código MQ1. Funciona mesmo sem internet.
+                Escaneie uma carteira com a câmera, envie uma imagem ou cole o código de uma ficha. Funciona mesmo sem internet.
               </p>
               <Button asChild variant="secondary" className="w-full font-semibold">
                 <Link to="/ler"><ScanLine />Abrir leitor de QR Code</Link>

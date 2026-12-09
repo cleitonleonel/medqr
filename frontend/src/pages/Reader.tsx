@@ -190,18 +190,18 @@ export default function Reader() {
               <form onSubmit={onPasteSubmit} className="space-y-3">
                 <label htmlFor="mq1-paste" className="flex items-center gap-2 text-sm font-medium">
                   <ClipboardPaste className="size-4 text-muted-foreground" />
-                  Ou cole o código <code className="text-xs">MQ1</code> (ou link <code className="text-xs">#MQ1</code>)
+                  Ou cole o código da ficha médica
                 </label>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Input
                     id="mq1-paste"
-                    placeholder="MQ1.G... ou https://.../ler#MQ1.G..."
+                    placeholder="Cole aqui o código ou link do QR Code"
                     value={pasted}
                     onChange={(e) => setPasted(e.target.value)}
                     autoComplete="off"
                   />
                   <Button type="submit" variant="tonal" className="shrink-0" disabled={!pasted.trim()}>
-                    Decodificar
+                    Abrir ficha
                   </Button>
                 </div>
               </form>
@@ -220,7 +220,7 @@ export default function Reader() {
 
       {needPass && (
         <Card className="space-y-3 border-accent/40 p-5">
-          <h2 className="flex items-center gap-2 font-semibold"><Lock className="size-4" />QR Code criptografado</h2>
+          <h2 className="flex items-center gap-2 font-semibold"><Lock className="size-4" />Ficha protegida por senha</h2>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); finish(texts, pass) }}>
             <Input type="password" autoFocus autoComplete="off" placeholder="Senha de leitura" value={pass} onChange={(e) => setPass(e.target.value)} aria-label="Senha de leitura" />
             <Button disabled={busy || !pass}>{busy && <Loader2 className="animate-spin" />}Abrir</Button>

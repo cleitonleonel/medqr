@@ -22,7 +22,6 @@ import { decodeImageFile, reassemble } from '@/utils/qrDecoder'
 import {
   DEFAULT_MAX_CHARS,
   DEFAULT_QR_VISUAL,
-  LOGO_MAX_CHARS,
   QR_PRESETS,
   encodePayload,
   splitFragments,
@@ -87,9 +86,9 @@ export default function Demo() {
       const enc = await encodePayload(payload)
       const [first] = await splitFragments(enc, DEFAULT_MAX_CHARS)
       await navigator.clipboard.writeText(first)
-      toast.success('Código MQ1 copiado! Cole em /ler para testar a decodificação.')
+      toast.success('Código da ficha copiado! Cole no Leitor (/ler) para testar.')
     } catch {
-      toast.error('Não foi possível copiar o protocolo MQ1.')
+      toast.error('Não foi possível copiar o código da ficha.')
     }
   }
 
@@ -105,7 +104,7 @@ export default function Demo() {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'medqr-carteira'
       saveDataUrl(url, `${slug}-carteira-cr80.png`)
-      toast.success('Carteirinha CR80 (frente e verso) baixada!')
+      toast.success('Carteirinha (frente e verso) baixada!')
     } catch {
       toast.error('Não foi possível gerar a imagem da carteirinha.')
     } finally {
@@ -124,7 +123,7 @@ export default function Demo() {
       setTab('editar')
       toast.success(`Ficha de "${restored.personal.full_name || 'paciente'}" carregada! Edite e reemita quando quiser.`)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Não foi possível decodificar este QR Code MQ1.')
+      toast.error(err instanceof Error ? err.message : 'Não foi possível ler este QR Code.')
     } finally {
       setImporting(false)
     }
@@ -134,7 +133,7 @@ export default function Demo() {
     e.preventDefault()
     const lines = importText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
     if (!lines.length) {
-      toast.error('Cole um código MQ1:... ou envie uma imagem de QR Code.')
+      toast.error('Cole o código da ficha ou envie uma imagem do QR Code.')
       return
     }
     await applyImportedLines(lines, importPass)
@@ -168,13 +167,13 @@ export default function Demo() {
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-0.5 text-xs font-semibold text-primary-foreground">
-              <FlaskConical className="size-3.5" />Modo Sandbox
+              <FlaskConical className="size-3.5" />Modo Demonstração
             </span>
             <Badge variant="ok">100% no navegador · sem cadastro</Badge>
           </div>
           <h1 className="text-xl font-bold sm:text-2xl">Explore ou emita sua carteirinha sem cadastro</h1>
           <p className="text-xs text-muted-foreground sm:text-sm">
-            Edite a ficha, baixe a carteirinha CR80 ou importe um QR antigo para editar e reemitir — 100% no seu navegador. Com uma única conta gratuita no painel você também gerencia toda a família (PDF, tela de bloqueio e link dinâmico).
+            Edite a ficha, baixe a carteirinha ou importe um QR antigo para atualizar e reemitir — 100% no seu navegador. Com uma conta gratuita no painel você também gerencia toda a família (PDF, ficha de anamnese, tela de bloqueio e link dinâmico).
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -192,7 +191,7 @@ export default function Demo() {
           <Card className="space-y-4 p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">Prévia da carteira</h2>
-              <span className="rounded-full bg-surface-high px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">CR80 · 85,6×54mm</span>
+              <span className="rounded-full bg-surface-high px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">Tamanho cartão · 85,6×54 mm</span>
             </div>
             <CardFront data={data} />
             <CardBack data={data} qrUrl={preview.qrUrl} qrCount={preview.fragments || 1} />
@@ -232,15 +231,15 @@ export default function Demo() {
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline" size="sm" className="min-h-11 flex-1">
                   <Link to="/ler">
-                    <ExternalLink className="size-4" />Decodificador (/ler)
+                    <ExternalLink className="size-4" />Abrir Leitor (/ler)
                   </Link>
                 </Button>
                 <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={copyProtocol}>
-                  <Copy className="size-4" />Copiar MQ1
+                  <Copy className="size-4" />Copiar código
                 </Button>
               </div>
               <p className="text-[11px] leading-relaxed text-muted-foreground">
-                Escaneou o QR acima com a câmera do celular? Use o <Link to="/ler" className="font-semibold text-primary hover:underline">Decodificador de protocolo (/ler)</Link> para colar ou ler o código <code>MQ1</code> offline.
+                Escaneou o QR acima com a câmera do celular? Use o <Link to="/ler" className="font-semibold text-primary hover:underline">Leitor de ficha (/ler)</Link> para colar ou ler o código sem internet.
               </p>
             </div>
           </Card>
@@ -360,7 +359,7 @@ export default function Demo() {
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Digite qualquer alteração acima e observe o QR Code e a carteira CR80 atualizarem em tempo real — 100% no seu navegador.
+                  Digite qualquer alteração acima e observe o QR Code e a carteira atualizarem em tempo real — 100% no seu navegador.
                 </p>
               </Card>
             </TabsContent>
@@ -460,7 +459,7 @@ export default function Demo() {
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  A logo central é aplicada automaticamente em QRs de até {LOGO_MAX_CHARS} caracteres para garantir leitura rápida pela câmera.
+                  A logo central é aplicada automaticamente em fichas compactas para manter a leitura rápida pela câmera.
                 </p>
               </Card>
             </TabsContent>
@@ -470,7 +469,7 @@ export default function Demo() {
                 <div className="space-y-1">
                   <h2 className="text-base font-semibold">Importar QR existente para editar e reemitir</h2>
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    Já gerou uma carteirinha antes e precisa atualizar uma medicação, alergia ou telefone? Envie a imagem do QR Code ou cole o código <code>MQ1:...</code> abaixo — tudo é decodificado localmente no seu aparelho.
+                    Já gerou uma carteirinha antes e precisa atualizar uma medicação, alergia ou telefone? Envie a imagem do QR Code ou cole o código da ficha abaixo — tudo é lido localmente no seu aparelho.
                   </p>
                 </div>
 
@@ -497,11 +496,11 @@ export default function Demo() {
 
                 <form onSubmit={onImportSubmit} className="space-y-3 border-t border-border/70 pt-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="demo-import-mq1">Ou cole o código do protocolo MQ1</Label>
+                    <Label htmlFor="demo-import-mq1">Ou cole o código da ficha médica</Label>
                     <Textarea
                       id="demo-import-mq1"
                       rows={3}
-                      placeholder="MQ1:Z:1/1:..."
+                      placeholder="Cole aqui o código copiado do QR Code"
                       value={importText}
                       onChange={(e) => setImportText(e.target.value)}
                     />

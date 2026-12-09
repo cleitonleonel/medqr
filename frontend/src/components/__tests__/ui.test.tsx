@@ -96,7 +96,7 @@ describe('Reader (Leitor Offline /ler)', () => {
     expect(screen.getByRole('button', { name: /Usar a câmera/i })).toBeInTheDocument()
     expect(screen.getByText(/Enviar imagem/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/Ou cole o código/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Decodificar/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Abrir ficha/i })).toBeDisabled()
   })
 })
 
@@ -110,7 +110,7 @@ describe('Login (/login)', () => {
     expect(screen.getByLabelText(/Usuário/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/Senha/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Entrar/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Experimentar sem cadastro/i })).toHaveAttribute('href', '/demo')
+    expect(screen.getByRole('link', { name: /Testar sem cadastro/i })).toHaveAttribute('href', '/demo')
     expect(screen.getByRole('link', { name: /Ler QR Code/i })).toHaveAttribute('href', '/ler')
   })
 
@@ -158,10 +158,11 @@ describe('Demo (Modo Sandbox /demo)', () => {
         <Demo />
       </MemoryRouter>,
     )
-    expect(screen.getByText(/Modo Sandbox/i)).toBeInTheDocument()
+    expect(screen.getByText(/Modo Demonstração/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Baixar Carteirinha PNG/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Decodificador \(\/ler\)/i })).toHaveAttribute('href', '/ler')
-    expect(screen.getByRole('button', { name: /Copiar MQ1/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Abrir Leitor \(\/ler\)/i })).toHaveAttribute('href', '/ler')
+    expect(screen.getByRole('button', { name: /Copiar código/i })).toBeInTheDocument()
+    expect(screen.getByText(/Limite do prontuário/i)).toBeInTheDocument()
     const nameInput = screen.getByLabelText(/Nome completo/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Paciente Teste Sandbox')
@@ -179,7 +180,7 @@ describe('Demo (Modo Sandbox /demo)', () => {
     })
     const [fragment] = await splitFragments(importedEnc, 1200)
     await user.click(screen.getByRole('tab', { name: /Importar QR/i }))
-    fireEvent.change(screen.getByLabelText(/Ou cole o código do protocolo MQ1/i), { target: { value: fragment } })
+    fireEvent.change(screen.getByLabelText(/Ou cole o código da ficha médica/i), { target: { value: fragment } })
     await user.click(screen.getByRole('button', { name: /Carregar ficha no editor/i }))
 
     await waitFor(() => expect(screen.getByLabelText(/Nome completo/i)).toHaveValue('Carla Importada QR'))
