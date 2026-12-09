@@ -80,3 +80,5 @@ def test_ci_publish_ghcr_requires_all_tests_and_push_only():
     cond = str(publish.get("if", ""))
     assert "github.event_name == 'push'" in cond
     assert publish.get("permissions", {}).get("packages") == "write"
+    text = (WORKFLOWS_DIR / "ci.yml").read_text(encoding="utf-8")
+    assert "linux/arm64,linux/arm/v7" in text
