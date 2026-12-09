@@ -148,12 +148,17 @@ class Sheet:
     def kv(self, label, value, color=NAVY):
         if not value:
             return
-        w = PAGE_W - 2 * self.M - 42 * mm
-        lines = simpleSplit(str(value), self.reg, 9, w)
-        self.ensure(len(lines) * 4.4 * mm)
-        self.c.setFillColor(GREY); self.c.setFont(self.reg, 8.5)
-        self.c.drawString(self.M, self.y, label)
-        self.y = _text_lines(self.c, str(value), self.M + 42 * mm, self.y, w, self.reg, 9, 4.4 * mm, color=color) - 0.8 * mm
+        label_col = 54 * mm
+        label_w = label_col - 4 * mm
+        val_w = PAGE_W - 2 * self.M - label_col
+        label_lines = simpleSplit(str(label), self.reg, 8.5, label_w)
+        val_lines = simpleSplit(str(value), self.reg, 9, val_w)
+        rows = max(len(label_lines), len(val_lines))
+        self.ensure(rows * 4.4 * mm)
+        y_start = self.y
+        y_lbl = _text_lines(self.c, str(label), self.M, y_start, label_w, self.reg, 8.5, 4.4 * mm, color=GREY)
+        y_val = _text_lines(self.c, str(value), self.M + label_col, y_start, val_w, self.reg, 9, 4.4 * mm, color=color)
+        self.y = min(y_lbl, y_val) - 1.0 * mm
 
     def items(self, label, items, color=NAVY):
         if items:
@@ -403,17 +408,17 @@ def render_anamnesis_pdf(data: dict, v: CardView, photo: bytes | None, qr_pngs: 
     # Quadro de conferência para o dia do exame/consulta
     s.ensure(34 * mm)
     s.y -= 4 * mm
-    box_h = 26 * mm
+    box_h = 28 * mm
     c.setStrokeColor(GREY)
     c.setLineWidth(0.5)
     c.roundRect(s.M, s.y - box_h, PAGE_W - 2 * s.M, box_h, 2 * mm, stroke=1, fill=0)
     c.setFillColor(NAVY)
     c.setFont(bold, 8.5)
-    c.drawString(s.M + 4 * mm, s.y - 5.5 * mm, "Conferência no dia da consulta / exame (preenchimento manual)")
+    c.drawString(s.M + 4 * mm, s.y - 6 * mm, "Conferência no dia da consulta / exame (preenchimento manual)")
     c.setFillColor(GREY)
-    c.setFont(reg, 8)
-    c.drawString(s.M + 4 * mm, s.y - 11.5 * mm, "Jejum: ( ) Sim  ( ) Não   ·   Uso de contraste autorizado: ( ) Sim  ( ) Não   ·   Gestante: ( ) Sim  ( ) Não  ( ) N/A")
-    c.drawString(s.M + 4 * mm, s.y - 21 * mm, "Data: ____/____/________       Assinatura do paciente ou responsável: ________________________________________")
+    c.setFont(reg, 7.8)
+    c.drawString(s.M + 4 * mm, s.y - 12.5 * mm, "Jejum: ( ) Sim  ( ) Não   ·   Uso de contraste autorizado: ( ) Sim  ( ) Não   ·   Gestante: ( ) Sim  ( ) Não  ( ) N/A")
+    c.drawString(s.M + 4 * mm, s.y - 22.5 * mm, "Data: ____/____/________     Assinatura do paciente ou responsável: _________________________________")
 
     c.save()
     return buf.getvalue()
