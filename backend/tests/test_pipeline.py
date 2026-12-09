@@ -1,5 +1,6 @@
 """Ida e volta: dados → JSON → GZIP → Base64 → QR → leitura → JSON original."""
 import json
+from pathlib import Path
 
 import pytest
 
@@ -9,6 +10,7 @@ from app.services import qr_service as q
 from tests.conftest import SAMPLE
 
 FIXED = "2026-12-03"
+SHARED_DIR = Path(__file__).resolve().parents[2] / "shared"
 
 
 def test_minify_removes_empty_but_keeps_zero_false():
@@ -61,9 +63,7 @@ def test_deflate_roundtrip_and_bombs():
 
 
 def test_mq2_keymap_matches_shared_schema_and_is_bijective():
-    from pathlib import Path
-
-    shared_map = json.loads(Path("shared/schema/mq2_keymap.v1.json").read_text(encoding="utf-8"))
+    shared_map = json.loads((SHARED_DIR / "schema" / "mq2_keymap.v1.json").read_text(encoding="utf-8"))
     assert q.MQ2_KEY_MAP == shared_map
     for section, mapping in q.MQ2_KEY_MAP.items():
         assert len(set(mapping.values())) == len(mapping), f"colisão de alias na seção {section}"
@@ -72,11 +72,10 @@ def test_mq2_keymap_matches_shared_schema_and_is_bijective():
 
 def test_mq3_zdict_matches_shared_file_and_fits_deflate_window():
     import hashlib
-    from pathlib import Path
 
     from app.services.mq3_dict import MQ3_ZDICT, MQ3_ZDICT_SHA256
 
-    disk_bytes = Path("shared/schema/mq3_zdict.v1.txt").read_bytes()
+    disk_bytes = (SHARED_DIR / "schema" / "mq3_zdict.v1.txt").read_bytes()
     assert len(disk_bytes) <= 32_768
     assert MQ3_ZDICT == disk_bytes
     assert hashlib.sha256(MQ3_ZDICT).hexdigest() == MQ3_ZDICT_SHA256
@@ -122,9 +121,7 @@ def test_encrypted_roundtrip_and_wrong_password():
 
 
 def test_mq1_and_mq2_legacy_fixtures_remain_readable():
-    from pathlib import Path
-
-    fx = Path("shared/fixtures")
+    fx = SHARED_DIR / "fixtures"
     expected = json.loads((fx / "sample_payload.json").read_text(encoding="utf-8"))
     for plain, crypt, frag_file in [
         ("sample_qr.txt", "sample_qr_encrypted.txt", "sample_qr_fragments.json"),

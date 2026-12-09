@@ -83,8 +83,9 @@ def test_mq2_and_mq3_url_all_presets_decodable():
     """Garante que MQ2 e MQ3 com URL (#MQ...) decodificam em todos os estilos, incluindo dots + circle + logo."""
     from pathlib import Path
 
+    fx_dir = Path(__file__).resolve().parents[2] / "shared" / "fixtures"
     for fx_name, max_ver in [("sample_qr_mq2.txt", 18), ("sample_qr_mq3.txt", 14)]:
-        sample_url = "https://medqr.isolutionstech.com.br/ler#" + Path("shared/fixtures", fx_name).read_text(encoding="utf-8")
+        sample_url = "https://medqr.isolutionstech.com.br/ler#" + (fx_dir / fx_name).read_text(encoding="utf-8")
         for style, eye in [("square", "square"), ("rounded", "rounded"), ("dots", "circle"), ("classy", "rounded")]:
             png, ver = render_qr_png(
                 sample_url,
