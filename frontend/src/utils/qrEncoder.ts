@@ -1,44 +1,62 @@
 import QRCode from 'qrcode'
-import { b64uEncode, gzip, utf8 } from './compression'
+import { b43Encode, b64uEncode, gzip, rawDeflate, utf8 } from './compression'
 import { encrypt, sha256Hex } from './crypto'
+import { compactKeys } from './medicalPayload'
 import type { MedicalPayload } from '@/types/medical'
 
-export const FORMAT_PREFIX = 'MQ1'
+export type EnvelopeVersion = 1 | 2
+export const DEFAULT_ENVELOPE_VERSION: EnvelopeVersion = 2
+export const FORMAT_PREFIX = 'MQ2'
 /** Limite de caracteres por QR Code (igual ao QR_MAX_CHARS do backend). */
 export const DEFAULT_MAX_CHARS = 900
 /** Limite máximo de caracteres por QR para manter a logo central com leitura rápida. */
 export const LOGO_MAX_CHARS = 700
 
 export type Mode = 'G' | 'E'
-export interface Encoded { mode: Mode; body: string; rawBytes: number; gzipBytes: number }
+export interface Encoded { version: EnvelopeVersion; mode: Mode; body: string; rawBytes: number; gzipBytes: number }
 
-export async function encodePayload(payload: MedicalPayload, passphrase?: string): Promise<Encoded> {
-  const raw = utf8(JSON.stringify(payload))
-  const gz = gzip(raw)
-  if (passphrase) {
-    const blob = await encrypt(gz, passphrase, utf8(`${FORMAT_PREFIX}.E`))
-    return { mode: 'E', body: b64uEncode(blob), rawBytes: raw.length, gzipBytes: gz.length }
+export async function encodePayload(
+  payload: MedicalPayload,
+  passphrase?: string,
+  version: EnvelopeVersion = DEFAULT_ENVELOPE_VERSION,
+): Promise<Encoded> {
+  const rawFull = utf8(JSON.stringify(payload))
+  if (version === 2) {
+    const wire = utf8(JSON.stringify(compactKeys(payload)))
+    const compressed = rawDeflate(wire)
+    if (passphrase) {
+      const blob = await encrypt(compressed, passphrase, utf8('MQ2.E'))
+      return { version: 2, mode: 'E', body: b43Encode(blob), rawBytes: rawFull.length, gzipBytes: compressed.length }
+    }
+    return { version: 2, mode: 'G', body: b43Encode(compressed), rawBytes: rawFull.length, gzipBytes: compressed.length }
   }
-  return { mode: 'G', body: b64uEncode(gz), rawBytes: raw.length, gzipBytes: gz.length }
+
+  const gz = gzip(rawFull)
+  if (passphrase) {
+    const blob = await encrypt(gz, passphrase, utf8('MQ1.E'))
+    return { version: 1, mode: 'E', body: b64uEncode(blob), rawBytes: rawFull.length, gzipBytes: gz.length }
+  }
+  return { version: 1, mode: 'G', body: b64uEncode(gz), rawBytes: rawFull.length, gzipBytes: gz.length }
 }
 
-const header = (mode: Mode, gid: string, i: number, n: number) => `${FORMAT_PREFIX}.${mode}.${gid}.${i}.${n}.`
+const header = (version: EnvelopeVersion, mode: Mode, gid: string, i: number, n: number) => `MQ${version}.${mode}.${gid}.${i}.${n}.`
 const urlPrefix = (readerUrl?: string | null) => {
   const cleaned = readerUrl?.trim().replace(/#+$/, '')
   return cleaned ? `${cleaned}#` : ''
 }
 export const payloadChars = (e: Encoded, readerUrl?: string | null) =>
-  urlPrefix(readerUrl).length + header(e.mode, '000000', 1, 1).length + e.body.length
+  urlPrefix(readerUrl).length + header(e.version, e.mode, '000000', 1, 1).length + e.body.length
 
 export async function splitFragments(e: Encoded, maxChars = DEFAULT_MAX_CHARS, readerUrl?: string | null): Promise<string[]> {
-  const gid = (await sha256Hex(`${e.mode}.${e.body}`)).slice(0, 6)
+  const rawGid = (await sha256Hex(`${e.mode}.${e.body}`)).slice(0, 6)
+  const gid = e.version === 2 ? rawGid.toUpperCase() : rawGid
   const prefix = urlPrefix(readerUrl)
-  const single = prefix + header(e.mode, gid, 1, 1) + e.body
+  const single = prefix + header(e.version, e.mode, gid, 1, 1) + e.body
   if (single.length <= maxChars) return [single]
-  const size = maxChars - prefix.length - header(e.mode, gid, 99, 99).length
+  const size = maxChars - prefix.length - header(e.version, e.mode, gid, 99, 99).length
   const chunks: string[] = []
   for (let i = 0; i < e.body.length; i += size) chunks.push(e.body.slice(i, i + size))
-  return chunks.map((c, i) => prefix + header(e.mode, gid, i + 1, chunks.length) + c)
+  return chunks.map((c, i) => prefix + header(e.version, e.mode, gid, i + 1, chunks.length) + c)
 }
 
 export type QRModuleStyle = 'square' | 'rounded' | 'dots' | 'classy'
@@ -178,8 +196,11 @@ export async function qrDataUrl(text: string, ecc: 'L' | 'M' | 'Q' = 'M', width 
       const x = (c + border) * cell
       const y = (r + border) * cell
       if (visual.style === 'dots') {
-        const rad = cell * 0.46
-        ctx.beginPath(); ctx.arc(x + cell / 2, y + cell / 2, rad, 0, Math.PI * 2); ctx.fill()
+        if (r === 6 || c === 6) {
+          roundRectPath(ctx, x, y, cell, cell, cell * 0.24); ctx.fill()
+        } else {
+          roundRectPath(ctx, x, y, cell, cell, cell * 0.48); ctx.fill()
+        }
       } else if (visual.style === 'rounded') {
         roundRectPath(ctx, x, y, cell, cell, cell * 0.24); ctx.fill()
       } else if (visual.style === 'classy') {

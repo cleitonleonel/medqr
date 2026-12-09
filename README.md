@@ -56,13 +56,14 @@ Experimente o **MedQR** em produção:
 
 ---
 
-## 🧬 Schema do Protocolo Offline (`MQ1`)
+## 🧬 Schema do Protocolo Offline (`MQ2` · retrocompatível com `MQ1`)
 
 O formato dos dados que viajam dentro do QR Code é aberto, versionado e validado em **Python e TypeScript** pelo mesmo JSON Schema:
 
 - **📄 JSON Schema oficial (`v1`):** [`shared/schema/medical_id.v1.schema.json`](shared/schema/medical_id.v1.schema.json)
-- **📦 Fixtures de paridade Python ⇄ TypeScript:** [`shared/fixtures/`](shared/fixtures/)
-- **📖 Especificação completa (GZIP, Base64URL, AES-256-GCM, Ed25519 e fragmentação):** [`docs/FORMATO_QR.md`](docs/FORMATO_QR.md)
+- **🗺️ Mapa de chaves compactas (`MQ2`):** [`shared/schema/mq2_keymap.v1.json`](shared/schema/mq2_keymap.v1.json)
+- **📦 Fixtures de paridade Python ⇄ TypeScript (`MQ1` + `MQ2`):** [`shared/fixtures/`](shared/fixtures/)
+- **📖 Especificação completa (Raw DEFLATE, Base43, GZIP, Base64URL, AES-256-GCM, Ed25519 e fragmentação):** [`docs/FORMATO_QR.md`](docs/FORMATO_QR.md)
 
 | Bloco no QR (`medical_id` v1) | Campos incluídos |
 |---|---|

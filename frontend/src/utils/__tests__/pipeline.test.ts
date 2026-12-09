@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { b64uDecode, b64uEncode, gunzip, gzip } from '../compression'
-import { buildPayload, payloadToPersonData, validatePayload } from '../medicalPayload'
+import { B43_ALPHABET, b43Decode, b43Encode, b64uDecode, b64uEncode, gunzip, gzip, rawDeflate, rawInflate } from '../compression'
+import { MQ2_KEY_MAP, buildPayload, payloadToPersonData, validatePayload } from '../medicalPayload'
 import { encodePayload, splitFragments } from '../qrEncoder'
 import { progressOf, reassemble } from '../qrDecoder'
 import { verifyPayloadSignature } from '../signature'
@@ -15,17 +15,21 @@ describe('compatibilidade backend ⇄ frontend', () => {
   it('monta o mesmo payload que o Python', () => {
     expect(buildPayload(person, payload.issued_at)).toEqual(payload)
   })
-  it('lê QR gerado pelo backend (GZIP)', async () => {
+  it('mantém MQ2_KEY_MAP sincronizado com shared/schema/mq2_keymap.v1.json', () => {
+    const sharedMap = JSON.parse(readFileSync(resolve(__dirname, '../../../../shared/schema/mq2_keymap.v1.json'), 'utf8'))
+    expect(MQ2_KEY_MAP).toEqual(sharedMap)
+  })
+  it('lê QR legado MQ1 gerado pelo backend (GZIP)', async () => {
     const r = await reassemble([fx('sample_qr.txt')])
     expect(r.payload).toEqual(payload)
     expect(r.warnings).toEqual([])
   })
-  it('lê QR criptografado pelo backend e rejeita senha errada', async () => {
+  it('lê QR legado MQ1 criptografado pelo backend e rejeita senha errada', async () => {
     expect((await reassemble([fx('sample_qr_encrypted.txt')], 'senha-forte-1')).payload).toEqual(payload)
     await expect(reassemble([fx('sample_qr_encrypted.txt')], 'errada-12345')).rejects.toThrow(/Senha incorreta/)
     await expect(reassemble([fx('sample_qr_encrypted.txt')])).rejects.toThrow(/informe a senha/)
   })
-  it('remonta fragmentos do backend fora de ordem', async () => {
+  it('remonta fragmentos legados MQ1 do backend fora de ordem', async () => {
     const frags: string[] = JSON.parse(fx('sample_qr_fragments.json'))
     expect(frags.length).toBeGreaterThan(1)
     expect(progressOf([frags[1]])?.have).toEqual([2])
@@ -33,19 +37,53 @@ describe('compatibilidade backend ⇄ frontend', () => {
     expect(r.payload.medical?.surgeries).toHaveLength(40)
     await expect(reassemble(frags.slice(1))).rejects.toThrow(/Faltam/)
   })
+  it('lê QR MQ2 gerado pelo backend (chaves curtas + raw deflate + Base43)', async () => {
+    const raw = fx('sample_qr_mq2.txt')
+    expect(raw.startsWith('MQ2.G.')).toBe(true)
+    const r = await reassemble([raw])
+    expect(r.payload).toEqual(payload)
+    expect(r.warnings).toEqual([])
+  })
+  it('lê QR MQ2 criptografado pelo backend e rejeita senha errada', async () => {
+    const raw = fx('sample_qr_mq2_encrypted.txt')
+    expect(raw.startsWith('MQ2.E.')).toBe(true)
+    expect((await reassemble([raw], 'senha-forte-1')).payload).toEqual(payload)
+    await expect(reassemble([raw], 'errada-12345')).rejects.toThrow(/Senha incorreta/)
+    await expect(reassemble([raw])).rejects.toThrow(/informe a senha/)
+  })
+  it('remonta fragmentos MQ2 do backend fora de ordem', async () => {
+    const frags: string[] = JSON.parse(fx('sample_qr_mq2_fragments.json'))
+    expect(frags.length).toBeGreaterThan(1)
+    expect(frags.every((f) => f.startsWith('MQ2.G.'))).toBe(true)
+    const r = await reassemble([...frags].reverse())
+    expect(r.payload.medical?.surgeries).toHaveLength(40)
+  })
+  it('verifica assinatura Ed25519 dentro de QR MQ2 gerado pelo Python', async () => {
+    const signedFx = JSON.parse(fx('sample_signed_ed25519.json')) as { public_key: string }
+    const r = await reassemble([fx('sample_qr_mq2_signed.txt')], undefined, signedFx.public_key)
+    expect(r.signatureStatus).toBe('verified')
+  })
 })
 
 describe('ida e volta no frontend', () => {
-  it('JSON → GZIP → Base64 → fragmentos → JSON idêntico (inclui acentos e CJK)', async () => {
+  it('MQ2 padrão: chaves curtas → Raw Deflate → Base43 → fragmentos → JSON idêntico (inclui acentos e CJK)', async () => {
     const enc = await encodePayload(payload)
     const [text] = await splitFragments(enc)
-    expect(text.startsWith('MQ1.G.')).toBe(true)
+    expect(text.startsWith('MQ2.G.')).toBe(true)
     expect((await reassemble([text])).payload).toEqual(payload)
+    // Também gera MQ1 explicitamente quando solicitado
+    const [textV1] = await splitFragments(await encodePayload(payload, undefined, 1))
+    expect(textV1.startsWith('MQ1.G.')).toBe(true)
+    expect((await reassemble([textV1])).payload).toEqual(payload)
+    expect(text.length).toBeLessThan(textV1.length)
   })
-  it('criptografa e descriptografa com AES-256-GCM', async () => {
+  it('criptografa e descriptografa com AES-256-GCM em MQ2 e MQ1', async () => {
     const [text] = await splitFragments(await encodePayload(payload, 'outra-senha-1'))
-    expect(text.startsWith('MQ1.E.')).toBe(true)
+    expect(text.startsWith('MQ2.E.')).toBe(true)
     expect((await reassemble([text], 'outra-senha-1')).payload).toEqual(payload)
+    const [textV1] = await splitFragments(await encodePayload(payload, 'outra-senha-1', 1))
+    expect(textV1.startsWith('MQ1.E.')).toBe(true)
+    expect((await reassemble([textV1], 'outra-senha-1')).payload).toEqual(payload)
   })
   it('fragmenta payload grande e detecta corrupção', async () => {
     const big = JSON.parse(fx('sample_person_large.json'))
@@ -53,9 +91,9 @@ describe('ida e volta no frontend', () => {
     expect(frags.length).toBeGreaterThan(1)
     expect(frags.every((f) => f.length <= 900)).toBe(true)
     const bad = [frags[0].slice(0, -2) + (frags[0].endsWith('AA') ? 'BB' : 'AA'), ...frags.slice(1)]
-    await expect(reassemble(bad)).rejects.toThrow(/corrompidos|inválido|GZIP/)
+    await expect(reassemble(bad)).rejects.toThrow(/corrompidos|inválido|DEFLATE/)
   })
-  it('base64 URL-safe e GZIP', () => {
+  it('base64 URL-safe, Base43 alfanumérico, GZIP e Raw Deflate', () => {
     const d = Uint8Array.from({ length: 300 }, (_, i) => i % 256)
     const e = b64uEncode(d)
     expect(e).not.toMatch(/[+/=]/)
@@ -63,19 +101,33 @@ describe('ida e volta no frontend', () => {
     expect(gunzip(gzip(d))).toEqual(d)
     expect(gzip(d)[0]).toBe(0x1f)
     expect(() => b64uDecode('a+b')).toThrow()
+
+    const e43 = b43Encode(d)
+    expect([...e43].every((c) => B43_ALPHABET.includes(c))).toBe(true)
+    expect(e43).not.toMatch(/[ %]/)
+    expect(b43Decode(e43)).toEqual(d)
+    expect(b43Decode(b43Encode(Uint8Array.from([255])))).toEqual(Uint8Array.from([255]))
+    expect(() => b43Decode('A')).toThrow()
+    expect(() => b43Decode(':::')).toThrow()
+    expect(() => b43Decode('abc')).toThrow()
+    expect(rawInflate(rawDeflate(d))).toEqual(d)
   })
   it('valida versões e rejeita QR de terceiros', async () => {
     expect(validatePayload({ ...payload, version: 2, extra: 1 }).warnings).toHaveLength(1)
     expect(() => validatePayload({ ...payload, type: 'x' })).toThrow()
     await expect(reassemble(['https://exemplo.com'])).rejects.toThrow(/não é uma identificação/)
+    await expect(reassemble(['MQ9.G.abcdef.1.1.xx'])).rejects.toThrow(/não suportada/)
   })
-  it('bloqueia GZIP bomb acima de MAX_DECOMPRESSED_BYTES', () => {
+  it('bloqueia GZIP e Deflate bomb acima de MAX_DECOMPRESSED_BYTES', () => {
     const big = new Uint8Array(2_100_000) // zeros comprimem para poucos KB
     const gz = gzip(big)
     expect(gz.length).toBeLessThan(10_000)
     expect(() => gunzip(gz)).toThrow(/excede o limite/)
+    const df = rawDeflate(big)
+    expect(df.length).toBeLessThan(10_000)
+    expect(() => rawInflate(df)).toThrow(/excede o limite/)
   })
-  it('aceita envelope dentro de URL #MQ1 e #MQ1 direto', async () => {
+  it('aceita envelope dentro de URL #MQ2 e #MQ2 direto', async () => {
     const [qr] = await splitFragments(await encodePayload(payload), 900)
     const fromUrl = await reassemble([`https://medqr.exemplo.com/ler#${qr}`])
     const fromHash = await reassemble([`#${qr}`])
@@ -130,12 +182,12 @@ describe('ida e volta no frontend', () => {
     expect(rebuilt.medical?.ongoing_treatments).toEqual(['Quimioterapia'])
   })
 
-  it('gera e decodifica QR com URL do leitor (#MQ1) para abertura direta pela câmera', async () => {
+  it('gera e decodifica QR com URL do leitor (#MQ2) para abertura direta pela câmera', async () => {
     const enc = await encodePayload(payload)
     const readerUrl = 'https://medqr.isolutionstech.com.br/ler'
     const frags = await splitFragments(enc, 900, readerUrl)
     expect(frags).toHaveLength(1)
-    expect(frags[0].startsWith(`${readerUrl}#MQ1.G.`)).toBe(true)
+    expect(frags[0].startsWith(`${readerUrl}#MQ2.G.`)).toBe(true)
     const decoded = await reassemble(frags)
     expect(decoded.payload).toEqual(payload)
   })

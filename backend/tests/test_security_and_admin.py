@@ -132,7 +132,7 @@ def test_qr_url_fragment_roundtrip_and_validation(client, auth, sample):
     assert r.status_code == 200
     png = base64.b64decode(r.json()["fragments"][0]["png_data_url"].split(",")[1])
     texts = q.decode_qr_image(png)
-    assert texts[0].startswith("https://medqr.exemplo.com/ler#MQ1.G.")
+    assert texts[0].startswith("https://medqr.exemplo.com/ler#MQ2.G.")
     payload, _ = q.reassemble(texts)
     assert payload["person"]["name"] == sample["personal"]["full_name"]
 

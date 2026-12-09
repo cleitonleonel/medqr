@@ -77,3 +77,25 @@ def test_dense_styled_qr_inside_card_png_remains_decodable():
     }
     card_png = image_service.render_card_png(card_data.card_view(sample_data), None, [png])
     assert decode_qr_image(card_png) == [dense_text]
+
+
+def test_mq2_url_all_presets_decodable():
+    """Garante que MQ2 com URL (#MQ2...) decodifica em todos os estilos, incluindo dots + circle + logo."""
+    from pathlib import Path
+
+    sample_mq2 = "https://medqr.isolutionstech.com.br/ler#" + Path("shared/fixtures/sample_qr_mq2.txt").read_text(encoding="utf-8")
+    for style, eye in [("square", "square"), ("rounded", "rounded"), ("dots", "circle"), ("classy", "rounded")]:
+        png, ver = render_qr_png(
+            sample_mq2,
+            ecc="M",
+            visual=QRVisualOptions(
+                style=style,
+                eye_style=eye,
+                fg_color="#14213D",
+                bg_color="#FFFFFF",
+                gradient_color="#D62839" if style == "dots" else "#0F766E",
+                embed_logo=style != "square",
+            ),
+        )
+        assert ver <= 18
+        assert decode_qr_image(png) == [sample_mq2]

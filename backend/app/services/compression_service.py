@@ -1,4 +1,4 @@
-"""Serialização, compressão GZIP e Base64 URL-safe (sem padding)."""
+"""Serialização, compressão GZIP/Deflate, Base64 URL-safe (MQ1) e Base43 alfanumérico (MQ2)."""
 import base64
 import binascii
 import json
@@ -6,8 +6,12 @@ import re
 import zlib
 from typing import Any
 
-MAX_DECOMPRESSED_BYTES = 2_000_000  # proteção contra "gzip bomb"
+MAX_DECOMPRESSED_BYTES = 2_000_000  # proteção contra "gzip/deflate bomb"
 _B64U_RE = re.compile(r"^[A-Za-z0-9_-]*$")
+# 43 caracteres do modo Alfanumérico do QR Code (ISO/IEC 18004) que também são
+# 100% válidos sem escape em fragmentos de URL (RFC 3986): remove espaço e '%'.
+B43_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$*+-./:"
+_B43_INDEX = {ch: idx for idx, ch in enumerate(B43_ALPHABET)}
 
 
 class CompressionError(ValueError):
@@ -47,6 +51,76 @@ def gzip_decompress(data: bytes) -> bytes:
     if len(out) > MAX_DECOMPRESSED_BYTES or d.unconsumed_tail:
         raise CompressionError("Conteúdo descompactado excede o limite permitido.")
     return out
+
+
+def deflate_compress(data: bytes) -> bytes:
+    """Raw DEFLATE (RFC 1951, wbits=-15, nível 9) sem cabeçalho/rodapé GZIP (usado no MQ2)."""
+    co = zlib.compressobj(level=9, wbits=-15)
+    return co.compress(data) + co.flush()
+
+
+def deflate_decompress(data: bytes) -> bytes:
+    """Descompacta Raw DEFLATE com proteção contra deflate bomb."""
+    if not data:
+        raise CompressionError("Conteúdo compactado vazio.")
+    d = zlib.decompressobj(wbits=-15)
+    try:
+        out = d.decompress(data, MAX_DECOMPRESSED_BYTES + 1)
+        if len(out) > MAX_DECOMPRESSED_BYTES or d.unconsumed_tail:
+            raise CompressionError("Conteúdo descompactado excede o limite permitido.")
+        tail = d.flush(MAX_DECOMPRESSED_BYTES + 1 - len(out))
+        out += tail
+    except zlib.error as e:
+        raise CompressionError("Conteúdo DEFLATE corrompido.") from e
+    if len(out) > MAX_DECOMPRESSED_BYTES or not d.eof:
+        raise CompressionError("Conteúdo compactado incompleto ou excede o limite permitido.")
+    return out
+
+
+def b43_encode(data: bytes) -> str:
+    """Codifica bytes em Base43 (2 bytes -> 3 chars, 1 byte -> 2 chars) compatível com QR Alphanumeric + RFC 3986."""
+    out: list[str] = []
+    n = len(data)
+    for i in range(0, n, 2):
+        if i + 1 < n:
+            x = (data[i] << 8) | data[i + 1]
+            c = x % 43
+            x //= 43
+            b = x % 43
+            a = x // 43
+            out.append(B43_ALPHABET[c] + B43_ALPHABET[b] + B43_ALPHABET[a])
+        else:
+            x = data[i]
+            out.append(B43_ALPHABET[x % 43] + B43_ALPHABET[x // 43])
+    return "".join(out)
+
+
+def b43_decode(text: str) -> bytes:
+    """Decodifica texto Base43 validando alfabeto, comprimento e limites de 16/8 bits."""
+    n = len(text)
+    if n % 3 == 1:
+        raise CompressionError("Base43 inválido.")
+    out = bytearray()
+    for i in range(0, n, 3):
+        rem = n - i
+        try:
+            c = _B43_INDEX[text[i]]
+            b = _B43_INDEX[text[i + 1]]
+            a = _B43_INDEX[text[i + 2]] if rem >= 3 else 0
+        except KeyError as e:
+            raise CompressionError("Base43 inválido.") from e
+        if rem >= 3:
+            x = c + 43 * b + 1849 * a
+            if x > 0xFFFF:
+                raise CompressionError("Base43 inválido.")
+            out.append(x >> 8)
+            out.append(x & 0xFF)
+        else:
+            x = c + 43 * b
+            if x > 0xFF:
+                raise CompressionError("Base43 inválido.")
+            out.append(x)
+    return bytes(out)
 
 
 def b64u_encode(data: bytes) -> str:

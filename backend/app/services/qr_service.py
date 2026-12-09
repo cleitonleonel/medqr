@@ -1,14 +1,17 @@
-"""Payload médico versionado, envelope textual, fragmentação e renderização de QR Code.
+"""Payload médico versionado, envelopes MQ1/MQ2, fragmentação e renderização de QR Code.
 
-Envelope:  MQ1.<modo>.<gid>.<idx>.<total>.<dados-base64url>
-  modo  G = GZIP | E = GZIP + AES-256-GCM
-  gid   6 hex do SHA-256 do corpo completo (agrupa e valida fragmentos)
+Envelopes suportados:
+  MQ1.<modo>.<gid>.<idx>.<total>.<dados-base64url>  (legado: JSON + GZIP + Base64URL)
+  MQ2.<modo>.<gid>.<idx>.<total>.<dados-base43>     (padrão: chaves curtas + Raw Deflate + Base43 alfanumérico)
+    modo  G = compactado | E = compactado + AES-256-GCM
+    gid   6 hex do SHA-256 de "<modo>.<dados>" completos (minúsculo no MQ1, MAIÚSCULO no MQ2)
 """
 import hashlib
 import io
 import json
 from dataclasses import dataclass
 from datetime import date
+from typing import Any
 
 import qrcode
 from qrcode.constants import ERROR_CORRECT_L, ERROR_CORRECT_M, ERROR_CORRECT_Q
@@ -18,11 +21,138 @@ from app.services import compression_service as cs
 from app.services import crypto_service
 
 FORMAT_ID = "MQ"
-ENVELOPE_VERSION = 1
+ENVELOPE_VERSION = 2
+SUPPORTED_ENVELOPE_VERSIONS = (1, 2)
 PREFIX = f"{FORMAT_ID}{ENVELOPE_VERSION}"
 PAYLOAD_VERSION = 1  # versão máxima do esquema suportada por este código
 PAYLOAD_TYPE = "medical_id"
 ECC = {"L": ERROR_CORRECT_L, "M": ERROR_CORRECT_M, "Q": ERROR_CORRECT_Q}
+
+# Mapa canônico por seção de chaves longas → curtas do protocolo MQ2
+# (espelhado em shared/schema/mq2_keymap.v1.json e frontend/src/utils/medicalPayload.ts).
+# Escopar por seção garante que campos futuros desconhecidos (e suas subchaves)
+# nunca sejam alterados na compactação ou expansão.
+MQ2_KEY_MAP: dict[str, dict[str, str]] = {
+    "root": {
+        "version": "v",
+        "type": "t",
+        "issued_at": "i",
+        "person": "p",
+        "medical": "m",
+        "medications": "d",
+        "emergency_contacts": "e",
+        "professionals": "r",
+        "additional_info": "a",
+        "_sig": "_s",
+    },
+    "person": {
+        "name": "n",
+        "birth_date": "b",
+        "sex": "s",
+        "blood_type": "bt",
+        "phone": "ph",
+        "city": "c",
+        "state": "st",
+        "health_plan": "hp",
+        "health_plan_card": "hc",
+        "sus_card": "sc",
+        "notes": "nt",
+    },
+    "medical": {
+        "drug_allergies": "da",
+        "food_allergies": "fa",
+        "drug_intolerances": "di",
+        "chronic_diseases": "cd",
+        "neurological_conditions": "nc",
+        "cardiovascular_conditions": "cc",
+        "respiratory_conditions": "rc",
+        "ongoing_treatments": "ot",
+        "implants": "im",
+        "surgeries": "su",
+        "hospitalizations": "ho",
+        "other_conditions": "oc",
+        "seizures": "sz",
+        "vaccines": "va",
+        "organ_donor": "od",
+        "advance_directives": "ad",
+    },
+    "medications": {
+        "name": "n",
+        "dosage": "ds",
+        "presentation": "pr",
+        "time": "tm",
+        "posology": "ps",
+        "notes": "nt",
+    },
+    "emergency_contacts": {
+        "name": "n",
+        "relationship": "rl",
+        "phone": "ph",
+        "alt_phone": "ap",
+    },
+    "professionals": {
+        "name": "n",
+        "specialty": "sp",
+        "phone": "ph",
+        "institution": "in",
+    },
+    "_sig": {
+        "alg": "g",
+        "kid": "k",
+        "val": "w",
+    },
+}
+MQ2_REVERSE_KEY_MAP: dict[str, dict[str, str]] = {
+    section: {short: full for full, short in mapping.items()}
+    for section, mapping in MQ2_KEY_MAP.items()
+}
+
+
+def _map_dict(obj: Any, mapping: dict[str, str]) -> Any:
+    if not isinstance(obj, dict):
+        return obj
+    return {mapping.get(k, k): v for k, v in obj.items()}
+
+
+def _map_list_of_dicts(items: Any, mapping: dict[str, str]) -> Any:
+    if not isinstance(items, list):
+        return items
+    return [_map_dict(item, mapping) for item in items]
+
+
+def compact_keys(obj: Any) -> Any:
+    """Converte chaves conhecidas do payload medical_id para aliases curtos (MQ2), preservando chaves desconhecidas."""
+    if not isinstance(obj, dict):
+        return obj
+    root_map = MQ2_KEY_MAP["root"]
+    out: dict[str, Any] = {}
+    for k, v in obj.items():
+        if k in ("person", "medical", "_sig"):
+            mapped = _map_dict(v, MQ2_KEY_MAP[k])
+        elif k in ("medications", "emergency_contacts", "professionals"):
+            mapped = _map_list_of_dicts(v, MQ2_KEY_MAP[k])
+        else:
+            mapped = v
+        out[root_map.get(k, k)] = mapped
+    return out
+
+
+def expand_keys(obj: Any) -> Any:
+    """Restaura chaves curtas (MQ2) para os nomes completos do schema medical_id, preservando chaves desconhecidas."""
+    if not isinstance(obj, dict):
+        return obj
+    root_rev = MQ2_REVERSE_KEY_MAP["root"]
+    out: dict[str, Any] = {}
+    for k, v in obj.items():
+        full_k = root_rev.get(k, k)
+        if full_k in ("person", "medical", "_sig"):
+            restored = _map_dict(v, MQ2_REVERSE_KEY_MAP[full_k])
+        elif full_k in ("medications", "emergency_contacts", "professionals"):
+            restored = _map_list_of_dicts(v, MQ2_REVERSE_KEY_MAP[full_k])
+        else:
+            restored = v
+        out[full_k] = restored
+    return out
 
 MEDICAL_KEYS = [
     "drug_allergies", "food_allergies", "drug_intolerances", "chronic_diseases",
@@ -117,23 +247,35 @@ class Encoded:
     body: str
     raw_json_bytes: int
     gzip_bytes: int
+    version: int = ENVELOPE_VERSION
 
 
-def encode_payload(payload: dict, passphrase: str | None = None) -> Encoded:
-    raw = cs.to_json_bytes(payload)
-    gz = cs.gzip_compress(raw)
+def encode_payload(payload: dict, passphrase: str | None = None, *, version: int = ENVELOPE_VERSION) -> Encoded:
+    if version not in SUPPORTED_ENVELOPE_VERSIONS:
+        raise QRFormatError(f"Versão de envelope não suportada: {FORMAT_ID}{version}.")
+    raw_full = cs.to_json_bytes(payload)
+    if version == 2:
+        wire_json = cs.to_json_bytes(compact_keys(payload))
+        compressed = cs.deflate_compress(wire_json)
+        if passphrase:
+            blob = crypto_service.encrypt(compressed, passphrase, aad=f"{FORMAT_ID}2.E".encode())
+            return Encoded("E", cs.b43_encode(blob), len(raw_full), len(compressed), version=2)
+        return Encoded("G", cs.b43_encode(compressed), len(raw_full), len(compressed), version=2)
+
+    gz = cs.gzip_compress(raw_full)
     if passphrase:
-        blob = crypto_service.encrypt(gz, passphrase, aad=f"{PREFIX}.E".encode())
-        return Encoded("E", cs.b64u_encode(blob), len(raw), len(gz))
-    return Encoded("G", cs.b64u_encode(gz), len(raw), len(gz))
+        blob = crypto_service.encrypt(gz, passphrase, aad=f"{FORMAT_ID}1.E".encode())
+        return Encoded("E", cs.b64u_encode(blob), len(raw_full), len(gz), version=1)
+    return Encoded("G", cs.b64u_encode(gz), len(raw_full), len(gz), version=1)
 
 
-def _gid(mode: str, body: str) -> str:
-    return hashlib.sha256(f"{mode}.{body}".encode()).hexdigest()[:6]
+def _gid(mode: str, body: str, version: int = ENVELOPE_VERSION) -> str:
+    h = hashlib.sha256(f"{mode}.{body}".encode()).hexdigest()[:6]
+    return h.upper() if version == 2 else h
 
 
-def _header(mode: str, gid: str, idx: int, total: int) -> str:
-    return f"{PREFIX}.{mode}.{gid}.{idx}.{total}."
+def _header(mode: str, gid: str, idx: int, total: int, version: int = ENVELOPE_VERSION) -> str:
+    return f"{FORMAT_ID}{version}.{mode}.{gid}.{idx}.{total}."
 
 
 def _url_prefix(reader_url: str | None) -> str:
@@ -144,7 +286,7 @@ def _url_prefix(reader_url: str | None) -> str:
 
 
 def extract_envelope(text: str) -> str:
-    """Extrai o envelope MQ1 de texto puro, #MQ1... ou URL https://.../ler#MQ1..."""
+    """Extrai o envelope MQ1/MQ2 de texto puro, #MQ... ou URL https://.../ler#MQ..."""
     s = text.strip()
     if "#" in s:
         _, frag = s.split("#", 1)
@@ -154,20 +296,20 @@ def extract_envelope(text: str) -> str:
 
 
 def split_fragments(enc: Encoded, max_chars: int, reader_url: str | None = None) -> list[str]:
-    gid = _gid(enc.mode, enc.body)
+    gid = _gid(enc.mode, enc.body, enc.version)
     prefix = _url_prefix(reader_url)
-    single = prefix + _header(enc.mode, gid, 1, 1) + enc.body
+    single = prefix + _header(enc.mode, gid, 1, 1, enc.version) + enc.body
     if len(single) <= max_chars:
         return [single]
-    size = max_chars - len(prefix) - len(_header(enc.mode, gid, 99, 99))
+    size = max_chars - len(prefix) - len(_header(enc.mode, gid, 99, 99, enc.version))
     if size < 100:
         raise ValueError("max_chars muito pequeno.")
     chunks = [enc.body[i : i + size] for i in range(0, len(enc.body), size)]
-    return [prefix + _header(enc.mode, gid, i + 1, len(chunks)) + c for i, c in enumerate(chunks)]
+    return [prefix + _header(enc.mode, gid, i + 1, len(chunks), enc.version) + c for i, c in enumerate(chunks)]
 
 
 def payload_chars(enc: Encoded, reader_url: str | None = None) -> int:
-    return len(_url_prefix(reader_url)) + len(_header(enc.mode, "000000", 1, 1)) + len(enc.body)
+    return len(_url_prefix(reader_url)) + len(_header(enc.mode, "000000", 1, 1, enc.version)) + len(enc.body)
 
 
 # ---------------------------------------------------------------- decode
@@ -178,14 +320,17 @@ class Fragment:
     idx: int
     total: int
     chunk: str
+    version: int = 1
 
 
 def parse_fragment(text: str) -> Fragment:
     parts = extract_envelope(text).split(".", 5)
     if len(parts) != 6 or not parts[0].startswith(FORMAT_ID):
         raise QRFormatError("Este QR Code não é uma identificação médica MedQR.")
-    if parts[0] != PREFIX:
+    ver_str = parts[0][len(FORMAT_ID) :]
+    if not ver_str.isdigit() or int(ver_str) not in SUPPORTED_ENVELOPE_VERSIONS:
         raise QRFormatError(f"Versão de envelope não suportada: {parts[0]}.")
+    version = int(ver_str)
     mode, gid, idx_s, total_s, chunk = parts[1:]
     if mode not in ("G", "E"):
         raise QRFormatError("Modo de codificação desconhecido.")
@@ -195,30 +340,33 @@ def parse_fragment(text: str) -> Fragment:
         raise QRFormatError("Cabeçalho de fragmento inválido.") from e
     if not (1 <= idx <= total <= 99):
         raise QRFormatError("Numeração de fragmento inválida.")
-    return Fragment(mode, gid, idx, total, chunk)
+    return Fragment(mode, gid, idx, total, chunk, version=version)
 
 
 def reassemble(texts: list[str], passphrase: str | None = None) -> tuple[dict, list[str]]:
     frags = [parse_fragment(t) for t in texts]
     first = frags[0]
-    if any((f.gid, f.mode, f.total) != (first.gid, first.mode, first.total) for f in frags):
+    if any((f.version, f.gid, f.mode, f.total) != (first.version, first.gid, first.mode, first.total) for f in frags):
         raise QRFormatError("Os QR Codes pertencem a cadastros/emissões diferentes.")
     by_idx = {f.idx: f.chunk for f in frags}
     missing = [i for i in range(1, first.total + 1) if i not in by_idx]
     if missing:
         raise QRFormatError(f"Faltam fragmentos: {', '.join(map(str, missing))} de {first.total}.")
     body = "".join(by_idx[i] for i in range(1, first.total + 1))
-    if _gid(first.mode, body) != first.gid:
+    if _gid(first.mode, body, first.version) != first.gid:
         raise QRFormatError("Dados corrompidos: a verificação de integridade falhou.")
-    blob = cs.b64u_decode(body)
+    blob = cs.b43_decode(body) if first.version == 2 else cs.b64u_decode(body)
     if first.mode == "E":
         if not passphrase:
             raise QRFormatError("Este QR Code é criptografado: informe a senha.")
-        blob = crypto_service.decrypt(blob, passphrase, aad=f"{PREFIX}.E".encode())
+        blob = crypto_service.decrypt(blob, passphrase, aad=f"{FORMAT_ID}{first.version}.E".encode())
+    raw = cs.deflate_decompress(blob) if first.version == 2 else cs.gzip_decompress(blob)
     try:
-        payload = json.loads(cs.gzip_decompress(blob).decode("utf-8"))
+        payload = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
         raise QRFormatError("Conteúdo descompactado não é JSON válido.") from e
+    if first.version == 2:
+        payload = expand_keys(payload)
     return validate_payload(payload)
 
 
@@ -375,8 +523,12 @@ def render_qr_png(
             x0, y0 = mc * cell, mr * cell
             x1, y1 = x0 + cell - 1, y0 + cell - 1
             if v.style == "dots":
-                pad = max(1, int(cell * 0.05))
-                draw.ellipse([x0 + pad, y0 + pad, x1 - pad, y1 - pad], fill=color)
+                # Mantém padrões de temporização (r==6 ou c==6) nítidos e círculos cheios
+                # nos módulos de dados para garantir leitura 100% estável em jsQR e câmeras móveis.
+                if r == 6 or c == 6:
+                    draw.rounded_rectangle([x0, y0, x1, y1], radius=max(1, int(cell * 0.24)), fill=color)
+                else:
+                    draw.rounded_rectangle([x0, y0, x1, y1], radius=max(2, int(cell * 0.48)), fill=color)
             elif v.style == "rounded":
                 draw.rounded_rectangle([x0, y0, x1, y1], radius=max(2, int(cell * 0.24)), fill=color)
             elif v.style == "classy":
@@ -420,12 +572,13 @@ def build_qr_set(
     reader_url: str | None = None,
     exclude_sections: set[str] | None = None,
     visual: QRVisualOptions | None = None,
+    protocol_version: int = ENVELOPE_VERSION,
 ) -> QRSet:
     payload = build_payload(data, issued_at, exclude_sections=exclude_sections)
     from app.services.signature_service import sign_payload
 
     payload = sign_payload(payload)
-    enc = encode_payload(payload, passphrase)
+    enc = encode_payload(payload, passphrase, version=protocol_version)
     texts = split_fragments(enc, max_chars, reader_url=reader_url)
     if len(texts) > 1 and not allow_fragments:
         raise PayloadTooLarge(payload_chars(enc, reader_url=reader_url), max_chars, len(texts))

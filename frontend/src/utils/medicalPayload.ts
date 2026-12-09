@@ -4,6 +4,124 @@ import { emptyPerson } from '@/types/schema'
 
 export const PAYLOAD_VERSION = 1
 export const PAYLOAD_TYPE = 'medical_id'
+
+/** Mapa canônico por seção de chaves longas -> curtas do protocolo MQ2 (espelha shared/schema/mq2_keymap.v1.json). */
+export const MQ2_KEY_MAP: Record<string, Record<string, string>> = {
+  root: {
+    version: 'v',
+    type: 't',
+    issued_at: 'i',
+    person: 'p',
+    medical: 'm',
+    medications: 'd',
+    emergency_contacts: 'e',
+    professionals: 'r',
+    additional_info: 'a',
+    _sig: '_s',
+  },
+  person: {
+    name: 'n',
+    birth_date: 'b',
+    sex: 's',
+    blood_type: 'bt',
+    phone: 'ph',
+    city: 'c',
+    state: 'st',
+    health_plan: 'hp',
+    health_plan_card: 'hc',
+    sus_card: 'sc',
+    notes: 'nt',
+  },
+  medical: {
+    drug_allergies: 'da',
+    food_allergies: 'fa',
+    drug_intolerances: 'di',
+    chronic_diseases: 'cd',
+    neurological_conditions: 'nc',
+    cardiovascular_conditions: 'cc',
+    respiratory_conditions: 'rc',
+    ongoing_treatments: 'ot',
+    implants: 'im',
+    surgeries: 'su',
+    hospitalizations: 'ho',
+    other_conditions: 'oc',
+    seizures: 'sz',
+    vaccines: 'va',
+    organ_donor: 'od',
+    advance_directives: 'ad',
+  },
+  medications: {
+    name: 'n',
+    dosage: 'ds',
+    presentation: 'pr',
+    time: 'tm',
+    posology: 'ps',
+    notes: 'nt',
+  },
+  emergency_contacts: {
+    name: 'n',
+    relationship: 'rl',
+    phone: 'ph',
+    alt_phone: 'ap',
+  },
+  professionals: {
+    name: 'n',
+    specialty: 'sp',
+    phone: 'ph',
+    institution: 'in',
+  },
+  _sig: {
+    alg: 'g',
+    kid: 'k',
+    val: 'w',
+  },
+}
+
+const MQ2_REVERSE_KEY_MAP: Record<string, Record<string, string>> = Object.fromEntries(
+  Object.entries(MQ2_KEY_MAP).map(([section, map]) => [
+    section,
+    Object.fromEntries(Object.entries(map).map(([full, short]) => [short, full])),
+  ]),
+)
+
+const mapRecord = (obj: unknown, map: Record<string, string>): unknown => {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(obj)) out[map[k] ?? k] = v
+  return out
+}
+
+const mapRecordList = (items: unknown, map: Record<string, string>): unknown =>
+  Array.isArray(items) ? items.map((item) => mapRecord(item, map)) : items
+
+/** Converte chaves conhecidas do payload para aliases curtos (MQ2), preservando chaves desconhecidas. */
+export function compactKeys<T>(obj: T): T {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj
+  const rootMap = MQ2_KEY_MAP.root
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(obj)) {
+    let mapped: unknown = v
+    if (k === 'person' || k === 'medical' || k === '_sig') mapped = mapRecord(v, MQ2_KEY_MAP[k])
+    else if (k === 'medications' || k === 'emergency_contacts' || k === 'professionals') mapped = mapRecordList(v, MQ2_KEY_MAP[k])
+    out[rootMap[k] ?? k] = mapped
+  }
+  return out as T
+}
+
+/** Restaura chaves curtas (MQ2) para os nomes completos do schema medical_id, preservando chaves desconhecidas. */
+export function expandKeys<T>(obj: T): T {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj
+  const rootRev = MQ2_REVERSE_KEY_MAP.root
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(obj)) {
+    const fullK = rootRev[k] ?? k
+    let restored: unknown = v
+    if (fullK === 'person' || fullK === 'medical' || fullK === '_sig') restored = mapRecord(v, MQ2_REVERSE_KEY_MAP[fullK])
+    else if (fullK === 'medications' || fullK === 'emergency_contacts' || fullK === 'professionals') restored = mapRecordList(v, MQ2_REVERSE_KEY_MAP[fullK])
+    out[fullK] = restored
+  }
+  return out as T
+}
 const MEDICAL_KEYS = [
   'drug_allergies', 'food_allergies', 'drug_intolerances', 'chronic_diseases', 'neurological_conditions',
   'cardiovascular_conditions', 'respiratory_conditions', 'ongoing_treatments', 'implants',

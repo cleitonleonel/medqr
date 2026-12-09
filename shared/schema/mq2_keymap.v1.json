@@ -1,0 +1,70 @@
+{
+  "root": {
+    "version": "v",
+    "type": "t",
+    "issued_at": "i",
+    "person": "p",
+    "medical": "m",
+    "medications": "d",
+    "emergency_contacts": "e",
+    "professionals": "r",
+    "additional_info": "a",
+    "_sig": "_s"
+  },
+  "person": {
+    "name": "n",
+    "birth_date": "b",
+    "sex": "s",
+    "blood_type": "bt",
+    "phone": "ph",
+    "city": "c",
+    "state": "st",
+    "health_plan": "hp",
+    "health_plan_card": "hc",
+    "sus_card": "sc",
+    "notes": "nt"
+  },
+  "medical": {
+    "drug_allergies": "da",
+    "food_allergies": "fa",
+    "drug_intolerances": "di",
+    "chronic_diseases": "cd",
+    "neurological_conditions": "nc",
+    "cardiovascular_conditions": "cc",
+    "respiratory_conditions": "rc",
+    "ongoing_treatments": "ot",
+    "implants": "im",
+    "surgeries": "su",
+    "hospitalizations": "ho",
+    "other_conditions": "oc",
+    "seizures": "sz",
+    "vaccines": "va",
+    "organ_donor": "od",
+    "advance_directives": "ad"
+  },
+  "medications": {
+    "name": "n",
+    "dosage": "ds",
+    "presentation": "pr",
+    "time": "tm",
+    "posology": "ps",
+    "notes": "nt"
+  },
+  "emergency_contacts": {
+    "name": "n",
+    "relationship": "rl",
+    "phone": "ph",
+    "alt_phone": "ap"
+  },
+  "professionals": {
+    "name": "n",
+    "specialty": "sp",
+    "phone": "ph",
+    "institution": "in"
+  },
+  "_sig": {
+    "alg": "g",
+    "kid": "k",
+    "val": "w"
+  }
+}
