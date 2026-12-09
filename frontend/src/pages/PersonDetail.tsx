@@ -29,7 +29,7 @@ export default function PersonDetail() {
   const [p, setP] = useState<PersonOut | null>(null)
   const [photo, setPhoto] = useState<string | null>(null)
   const [encrypt, setEncrypt] = useState(false)
-  const [embedUrl, setEmbedUrl] = useState(false)
+  const [embedUrl, setEmbedUrl] = useState(true)
   const [incMeds, setIncMeds] = useState(true)
   const [incPros, setIncPros] = useState(true)
   const [incVaccines, setIncVaccines] = useState(true)
@@ -54,7 +54,8 @@ export default function PersonDetail() {
   }, [p?.id, p?.has_photo])
   useEffect(() => { if (p && hash === '#emitir') issueRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [p, hash])
 
-  const preview = usePayloadPreview(p?.data ?? ({ personal: { full_name: '' } } as PersonOut['data']), DEFAULT_MAX_CHARS, visual)
+  const readerUrl = embedUrl ? `${window.location.origin}/ler` : undefined
+  const preview = usePayloadPreview(p?.data ?? ({ personal: { full_name: '' } } as PersonOut['data']), DEFAULT_MAX_CHARS, visual, readerUrl)
   const payload = useMemo(() => (p ? buildPayload(p.data) : null), [p])
   const passInvalid = encrypt && pass.length < 8
 

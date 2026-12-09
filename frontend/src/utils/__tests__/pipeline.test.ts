@@ -129,4 +129,14 @@ describe('ida e volta no frontend', () => {
     expect(rebuilt.medical?.implants).toEqual(['Marca-passo'])
     expect(rebuilt.medical?.ongoing_treatments).toEqual(['Quimioterapia'])
   })
+
+  it('gera e decodifica QR com URL do leitor (#MQ1) para abertura direta pela câmera', async () => {
+    const enc = await encodePayload(payload)
+    const readerUrl = 'https://medqr.isolutionstech.com.br/ler'
+    const frags = await splitFragments(enc, 900, readerUrl)
+    expect(frags).toHaveLength(1)
+    expect(frags[0].startsWith(`${readerUrl}#MQ1.G.`)).toBe(true)
+    const decoded = await reassemble(frags)
+    expect(decoded.payload).toEqual(payload)
+  })
 })

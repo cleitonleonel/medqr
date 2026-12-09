@@ -68,7 +68,8 @@ export default function Demo() {
   const [importPass, setImportPass] = useState('')
   const [importing, setImporting] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const preview = usePayloadPreview(data, DEFAULT_MAX_CHARS, visual)
+  const readerUrl = `${window.location.origin}/ler`
+  const preview = usePayloadPreview(data, DEFAULT_MAX_CHARS, visual, readerUrl)
   const payload = useMemo(() => buildPayload(data), [data])
 
   const openInReader = async () => {
@@ -84,9 +85,9 @@ export default function Demo() {
   const copyProtocol = async () => {
     try {
       const enc = await encodePayload(payload)
-      const [first] = await splitFragments(enc, DEFAULT_MAX_CHARS)
+      const [first] = await splitFragments(enc, DEFAULT_MAX_CHARS, readerUrl)
       await navigator.clipboard.writeText(first)
-      toast.success('Código da ficha copiado! Cole no Leitor (/ler) para testar.')
+      toast.success('Link/código da ficha copiado! Abra no navegador ou cole no Leitor (/ler).')
     } catch {
       toast.error('Não foi possível copiar o código da ficha.')
     }

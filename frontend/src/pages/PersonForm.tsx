@@ -51,7 +51,7 @@ export default function PersonForm() {
   const pros = useFieldArray({ control, name: 'professionals' })
   const values = useWatch({ control }) as PersonData
   const merged = useMemo<PersonData>(() => ({ ...emptyPerson, ...values, medical: { ...emptyPerson.medical, ...values.medical }, personal: { ...emptyPerson.personal, ...values.personal } }), [values])
-  const preview = usePayloadPreview(merged)
+  const preview = usePayloadPreview(merged, DEFAULT_MAX_CHARS, undefined, `${window.location.origin}/ler`)
 
   useEffect(() => {
     if (!id) return
