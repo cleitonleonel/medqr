@@ -3,6 +3,7 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 
 from app.models import AuditLog, User
+from app.utils.net import get_client_ip
 
 
 def record_audit(
@@ -22,7 +23,7 @@ def record_audit(
         action=action[:48],
         target_type=target_type[:32],
         target_id=str(target_id)[:64] if target_id is not None else None,
-        ip=(request.client.host if request and request.client else None),
+        ip=(get_client_ip(request) if request else None),
         detail=detail[:200] if detail else None,
     )
     db.add(entry)

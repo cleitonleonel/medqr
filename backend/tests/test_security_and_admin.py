@@ -230,3 +230,56 @@ def test_hybrid_public_link_lifecycle_and_lgpd(client, auth, sample):
     rev = client.delete(f"/api/persons/{pid}/public-link", headers=auth)
     assert rev.status_code == 200 and rev.json()["public_enabled"] is False
     assert client.get(f"/api/public/p/{tok2}").status_code == 404
+
+
+def test_real_client_ip_and_rate_limit_isolation(client, auth):
+    from types import SimpleNamespace
+
+    from app.utils.net import get_client_ip
+
+    # Anti-spoofing: peer público direto não pode forjar CF-Connecting-IP ou X-Forwarded-For
+    fake_public_req = SimpleNamespace(
+        client=SimpleNamespace(host="198.51.100.99"),
+        headers={"cf-connecting-ip": "203.0.113.1", "x-forwarded-for": "203.0.113.2"},
+    )
+    assert get_client_ip(fake_public_req) == "198.51.100.99"
+
+    # Peer privado (container Nginx) confia em CF-Connecting-IP válido e ignora valor malformado
+    nginx_req = SimpleNamespace(
+        client=SimpleNamespace(host="172.18.0.5"),
+        headers={"cf-connecting-ip": "203.0.113.77", "x-forwarded-for": "203.0.113.77, 172.18.0.5"},
+    )
+    assert get_client_ip(nginx_req) == "203.0.113.77"
+
+    bad_hdr_req = SimpleNamespace(
+        client=SimpleNamespace(host="172.18.0.5"),
+        headers={"cf-connecting-ip": "not-an-ip", "x-forwarded-for": "also-bad"},
+    )
+    assert get_client_ip(bad_hdr_req) == "172.18.0.5"
+
+    # Isolamento de força bruta por IP atrás do Cloudflare: atacante leva 429, outro IP segue livre
+    from app.core.config import get_settings
+
+    for _ in range(get_settings().login_max_failures):
+        r = client.post(
+            "/api/auth/login",
+            json={"username": "admin", "password": "wrong-password-1"},
+            headers={"CF-Connecting-IP": "203.0.113.10"},
+        )
+        assert r.status_code == 401
+    blocked = client.post(
+        "/api/auth/login",
+        json={"username": "admin", "password": "wrong-password-1"},
+        headers={"CF-Connecting-IP": "203.0.113.10"},
+    )
+    assert blocked.status_code == 429
+
+    # Usuário legítimo em outro IP consegue logar normalmente e registra seu IP real na auditoria
+    ok = client.post(
+        "/api/auth/login",
+        json={"username": "admin", "password": get_settings().admin_password},
+        headers={"CF-Connecting-IP": "198.51.100.20"},
+    )
+    assert ok.status_code == 200
+    audits = client.get("/api/audit", params={"action": "auth.login"}, headers=auth).json()["items"]
+    assert any(a["ip"] == "198.51.100.20" for a in audits)

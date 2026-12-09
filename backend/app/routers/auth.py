@@ -30,6 +30,7 @@ from app.services.audit_service import record_audit
 from app.services.email_service import send_welcome_email
 from app.services.google_auth import GoogleAuthError, verify_google_id_token
 from app.utils.deps import get_current_user, require_admin
+from app.utils.net import get_client_ip
 
 router = APIRouter(prefix="/api", tags=["auth"])
 _failures: dict[str, list[float]] = defaultdict(list)
@@ -40,7 +41,7 @@ _DUMMY_HASH = hash_password("dummy-password-for-timing")
 
 
 def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else "?"
+    return get_client_ip(request)
 
 
 def _throttle_key(request: Request, username: str) -> str:

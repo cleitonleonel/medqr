@@ -22,6 +22,8 @@ def check_nginx_headers() -> list[str]:
             issues.append(
                 f"frontend/nginx.conf: bloco '{header}' declara add_header sem preservar headers de segurança/CSP."
             )
+    if "limit_req_zone" not in text or "limit_req_status 429" not in text:
+        issues.append("frontend/nginx.conf: rate limiting L7 (limit_req_zone / limit_req_status 429) ausente.")
     sec_headers = ROOT / "frontend" / "security_headers.conf"
     if not sec_headers.exists():
         issues.append("frontend/security_headers.conf ausente.")

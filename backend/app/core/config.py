@@ -24,9 +24,10 @@ class Settings(BaseSettings):
     qr_max_chars: int = 900
     # URL base opcional do leitor para gerar QR Code no formato <url>#MQ1... (câmera nativa).
     qr_reader_base_url: str | None = None
-    # Rate limit simples de login (falhas por janela).
+    # Rate limit simples de login (falhas por janela) e confiança em headers de proxy (Nginx/Cloudflare).
     login_max_failures: int = 5
     login_window_seconds: int = 900
+    trust_proxy_headers: bool = True
 
     # Configurações SMTP para envio de e-mails (ex.: Gmail com Senha de App).
     smtp_host: str | None = None

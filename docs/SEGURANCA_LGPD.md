@@ -25,7 +25,10 @@ Dados médicos são **dados pessoais sensíveis** sob a LGPD (Lei nº 13.709/201
 
 - **Senhas:** `bcrypt` com pré-hash SHA-256 (evita o limite silencioso de 72 bytes do bcrypt).
 - **Sessão e Revogação Real:** JWT assinado com `SECRET_KEY` (`>= 32` caracteres obrigatórios em `ENVIRONMENT=production`) contendo `ver` (`token_version`). Trocar senha, alterar perfil, desativar usuário ou acionar `POST /api/auth/logout-all` incrementa `token_version` e **invalida imediatamente todos os tokens anteriores**.
-- **Rate limit de login e cadastro:** proteção contra força bruta em `/api/auth/login` e `/api/auth/register`, além de backoff local no leitor `/ler` após 3 tentativas incorretas de senha em QR `MQ1.E`.
+- **Rate limit em múltiplas camadas (anti força bruta e anti-flood):**
+  - **Nginx (`frontend/nginx.conf`):** `limit_req_zone` por IP real (`CF-Connecting-IP` / `$remote_addr`) com `10 req/min` (`burst=10`) em `/api/auth/*`, `20 req/s` (`burst=30`) em `/api/*`, `limit_conn 40` e retorno `429 Too Many Requests`.
+  - **Backend (`auth.py` + `utils/net.py`):** janela deslizante por `(IP, usuário)` e por `IP` em `/api/auth/login` e `/api/auth/register`, extraindo o IP real com proteção anti-spoofing (confia em `CF-Connecting-IP`/`X-Real-IP`/`X-Forwarded-For` apenas de peers privados/loopback).
+  - **Leitor offline `/ler`:** backoff local progressivo após 3 tentativas incorretas de senha em QR `MQ1.E`.
 - **RBAC + Anti-IDOR:**
   - `operator` só visualiza, edita, emite ou exclui registros onde `owner_id == current_user.id`.
   - `admin` aprova/recusa solicitações, gerencia/exclui usuários e audita eventos, com proteção contra auto-desativação, auto-exclusão ou remoção do próprio privilégio administrativo.
