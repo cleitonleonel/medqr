@@ -48,6 +48,23 @@ No `docker-compose.yml`, apenas o serviço `frontend` (Nginx) expõe porta no ho
 docker compose up -d --build
 ```
 
+### Atualização automática via GHCR (Raspberry Pi `aarch64` / ARM64)
+A cada `push` na `master`, após todos os testes do CI passarem, o GitHub Actions publica automaticamente as imagens `linux/arm64` em `ghcr.io/<usuario>/medqr-backend:latest` e `ghcr.io/<usuario>/medqr-frontend:latest` (e também com a tag `:sha-<commit>` para rollback).
+
+Na primeira publicação, confirme na aba **Packages** do GitHub que ambos os pacotes estão como **Public** (ou autentique a Pi com `docker login ghcr.io`).
+
+Na Raspberry Pi, você não precisa mais compilar nada localmente — basta puxar a imagem pronta com o mesmo `docker-compose.yml`:
+
+```bash
+docker compose pull -q && docker compose up -d
+```
+
+Para automatizar a cada 2 minutos via `cron` (`crontab -e` na Raspberry Pi):
+
+```cron
+*/2 * * * * cd /caminho/para/medqr && docker compose pull -q && docker compose up -d >/dev/null 2>&1
+```
+
 Verifique o status, os logs e como recarregar após editar o `.env` (por exemplo, ao configurar `SMTP_*`):
 
 ```bash

@@ -70,3 +70,13 @@ def test_ci_workflow_enforces_mandatory_gates():
     text = (WORKFLOWS_DIR / "ci.yml").read_text(encoding="utf-8")
     for required in ("ruff", "security_audit.py", "pytest", "npm test", "typecheck", "build"):
         assert required in text, f"Gate obrigatório '{required}' ausente em ci.yml."
+
+
+def test_ci_publish_ghcr_requires_all_tests_and_push_only():
+    wf = _load_workflow("ci.yml")
+    publish = wf["jobs"]["publish-ghcr"]
+    needs = set(publish.get("needs") or [])
+    assert {"backend-lint-and-appsec", "backend-sqlite", "backend-postgres", "frontend"}.issubset(needs)
+    cond = str(publish.get("if", ""))
+    assert "github.event_name == 'push'" in cond
+    assert publish.get("permissions", {}).get("packages") == "write"

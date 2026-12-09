@@ -13,6 +13,7 @@ services:
       retries: 10
 
   backend:
+    image: ${MEDQR_BACKEND_IMAGE:-ghcr.io/cleitonleonel/medqr-backend:latest}
     build: ./backend
     restart: unless-stopped
     depends_on:
@@ -42,6 +43,7 @@ services:
     volumes: [uploads:/data/uploads]
 
   frontend:
+    image: ${MEDQR_FRONTEND_IMAGE:-ghcr.io/cleitonleonel/medqr-frontend:latest}
     build: ./frontend
     restart: unless-stopped
     depends_on: [backend]
